@@ -22,6 +22,7 @@ class CreditScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Fiados')),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'nuevo-cliente',
         onPressed: () => showNewCustomerForm(context),
         icon: const Icon(LucideIcons.userPlus),
         label: const Text('Cliente'),

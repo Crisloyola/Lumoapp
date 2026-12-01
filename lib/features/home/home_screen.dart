@@ -17,6 +17,9 @@ import '../../widgets/common.dart';
 import '../../widgets/motion.dart';
 import '../sale/sale_detail_sheet.dart';
 
+/// Height of the header's plan pill and account avatar, so they match.
+const _headerChipSize = 32.0;
+
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -49,7 +52,7 @@ class HomeScreen extends ConsumerWidget {
                   ),
                 ),
                 const _PlanChip(),
-                const _CloudButton(),
+                const _AccountButton(),
               ],
             ),
             const SizedBox(height: 16),
@@ -130,7 +133,7 @@ class HomeScreen extends ConsumerWidget {
                 TextButton.icon(
                   onPressed: () => context.push('/reportes'),
                   icon: const Icon(LucideIcons.chartColumn, size: 18),
-                  label: const Text('Reportes'),
+                  label: const Text('Mi semana'),
                 ),
               ],
             ),
@@ -280,7 +283,7 @@ class _TodayCard extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          '${today?.count ?? 0} ventas · ganancia ${soles(today?.profitCents ?? 0)}',
+          '${today?.count ?? 0} ${today?.count == 1 ? 'venta' : 'ventas'} · ganancia ${soles(today?.profitCents ?? 0)}',
           style: const TextStyle(color: LumoColors.sun, fontFeatures: tabular),
         ),
         const SizedBox(height: 20),
@@ -332,30 +335,78 @@ class _TodayCard extends StatelessWidget {
   }
 }
 
-/// Cloud status at a glance; opens Cuenta y respaldo.
-class _CloudButton extends ConsumerWidget {
-  const _CloudButton();
+/// Account avatar (the business's initial) that opens Cuenta. The dot in the
+/// corner keeps the backup status in sight: green synced, grey syncing, orange
+/// not synced.
+class _AccountButton extends ConsumerWidget {
+  const _AccountButton();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authUserProvider).value;
     final sync = ref.watch(syncProvider);
-    final (icon, color) = switch ((user, sync)) {
-      (null, _) => (LucideIcons.cloud, LumoColors.muted),
-      (_, SyncState(running: true)) => (
-        LucideIcons.cloudSync,
-        LumoColors.muted,
-      ),
-      (_, SyncState(error: != null)) => (
-        LucideIcons.cloudOff,
-        LumoColors.warningInk,
-      ),
-      _ => (LucideIcons.cloudCheck, LumoColors.successInk),
+    final (dot, status) = switch ((user, sync)) {
+      (null, _) => (LumoColors.muted, 'sin respaldo'),
+      (_, SyncState(running: true)) => (LumoColors.muted, 'sincronizando'),
+      (_, SyncState(error: != null)) => (LumoColors.sun, 'sin sincronizar'),
+      _ => (const Color(0xFF22A55B), 'respaldado'),
     };
-    return IconButton(
-      tooltip: 'Cuenta y respaldo',
-      onPressed: () => context.push('/cuenta'),
-      icon: Icon(icon, color: color),
+    final name = businessName(user) ?? user?.email ?? '';
+    final initial = name.isEmpty ? '?' : name.characters.first.toUpperCase();
+
+    return Tooltip(
+      message: 'Cuenta · $status',
+      child: Pressable(
+        onTap: () => context.push('/cuenta'),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => context.push('/cuenta'),
+          // Drawn as small as the plan pill; the padding keeps it easy to tap.
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 6, 0, 6),
+            child: SizedBox.square(
+              dimension: _headerChipSize,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: LumoColors.ink,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      initial,
+                      style: const TextStyle(
+                        fontFamily: LumoFonts.display,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: -1,
+                    bottom: -1,
+                    child: Container(
+                      width: 11,
+                      height: 11,
+                      decoration: BoxDecoration(
+                        color: dot,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: LumoColors.background,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -381,14 +432,18 @@ class _PlanChip extends ConsumerWidget {
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: () => context.push('/pro'),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          child: Text(
-            paid ? plan.label : 'Pasar a Pro',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: paid ? Colors.white : LumoColors.brandInk,
+        child: Container(
+          height: _headerChipSize,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              paid ? plan.label : 'Pasar a Pro',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: paid ? Colors.white : LumoColors.brandInk,
+              ),
             ),
           ),
         ),

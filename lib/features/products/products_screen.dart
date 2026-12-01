@@ -28,6 +28,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Productos')),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'nuevo-producto',
         onPressed: () => showProductForm(context),
         icon: const Icon(LucideIcons.plus),
         label: const Text('Producto'),

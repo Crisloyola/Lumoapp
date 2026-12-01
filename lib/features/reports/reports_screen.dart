@@ -21,7 +21,7 @@ class ReportsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final plan = ref.watch(planProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Reportes')),
+      appBar: AppBar(title: const Text('Mi semana')),
       body: SafeArea(
         child: plan.when(
           data: (value) =>
