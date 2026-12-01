@@ -20,12 +20,75 @@ class TodaySummary {
   final int count;
 }
 
+class SalesReportDay {
+  const SalesReportDay({
+    required this.date,
+    required this.salesCount,
+    required this.salesCents,
+    required this.profitCents,
+    required this.fiadoSalesCents,
+    required this.fiadoPaymentsCents,
+  });
+
+  final DateTime date;
+  final int salesCount;
+  final int salesCents;
+  final int profitCents;
+  final int fiadoSalesCents;
+  final int fiadoPaymentsCents;
+}
+
+class SalesReport {
+  const SalesReport({
+    required this.startDate,
+    required this.endDate,
+    required this.salesCount,
+    required this.salesCents,
+    required this.paidSalesCents,
+    required this.fiadoSalesCents,
+    required this.fiadoPaymentsCents,
+    required this.profitCents,
+    required this.salesByMethod,
+    required this.fiadoPaymentsByMethod,
+    required this.days,
+  });
+
+  final DateTime startDate;
+  final DateTime endDate;
+  final int salesCount;
+  final int salesCents;
+  final int paidSalesCents;
+  final int fiadoSalesCents;
+  final int fiadoPaymentsCents;
+  final int profitCents;
+  final Map<PayMethod, int> salesByMethod;
+  final Map<PayMethod, int> fiadoPaymentsByMethod;
+  final List<SalesReportDay> days;
+}
+
 /// One line of the cart, with the product as it was when added.
 class CartLine {
   const CartLine(this.product, this.quantity);
   final Product product;
   final int quantity;
   int get subtotalCents => product.priceCents * quantity;
+}
+
+class StockUnavailableException implements Exception {
+  const StockUnavailableException({
+    required this.productName,
+    required this.available,
+  });
+
+  final String productName;
+  final int available;
+
+  String get message => available <= 0
+      ? '$productName está agotado. No se puede registrar la venta.'
+      : 'Solo quedan $available ${available == 1 ? 'unidad' : 'unidades'} de $productName.';
+
+  @override
+  String toString() => message;
 }
 
 class LumoRepository {
@@ -168,10 +231,59 @@ class LumoRepository {
     );
 
     return db.transaction(() async {
-      final maxNumber = db.sales.number.max();
-      final last = await (db.selectOnly(
-        db.sales,
-      )..addColumns([maxNumber])).map((r) => r.read(maxNumber)).getSingle();
+      final requestedByProduct = <String, int>{};
+      for (final line in lines) {
+        if (line.quantity <= 0) {
+          throw ArgumentError.value(
+            line.quantity,
+            'quantity',
+            'La cantidad debe ser mayor que cero.',
+          );
+        }
+        requestedByProduct.update(
+          line.product.id,
+          (quantity) => quantity + line.quantity,
+          ifAbsent: () => line.quantity,
+        );
+      }
+
+      final currentProducts =
+          await (db.select(db.products)..where(
+                (product) =>
+                    product.deletedAt.isNull() &
+                    product.id.isIn(requestedByProduct.keys),
+              ))
+              .get();
+      final productsById = {
+        for (final product in currentProducts) product.id: product,
+      };
+      for (final entry in requestedByProduct.entries) {
+        final product = productsById[entry.key];
+        if (product == null || product.stock < entry.value) {
+          throw StockUnavailableException(
+            productName:
+                product?.name ??
+                lines
+                    .firstWhere((line) => line.product.id == entry.key)
+                    .product
+                    .name,
+            available: product?.stock ?? 0,
+          );
+        }
+      }
+
+      final numbering = await db
+          .customSelect(
+            'SELECT MAX(number) AS last_number, '
+            'COUNT(CASE WHEN deleted_at IS NULL THEN 1 END) AS active_count '
+            'FROM sales',
+            readsFrom: {db.sales},
+          )
+          .getSingle();
+      final hasActiveSales = numbering.read<int>('active_count') > 0;
+      final lastNumber = hasActiveSales
+          ? numbering.read<int?>('last_number')
+          : null;
 
       final total = lines.fold<int>(0, (s, l) => s + l.subtotalCents);
       final profit = lines.fold<int>(
@@ -183,7 +295,7 @@ class LumoRepository {
           .into(db.sales)
           .insertReturning(
             SalesCompanion.insert(
-              number: (last ?? 0) + 1,
+              number: (lastNumber ?? 0) + 1,
               totalCents: total,
               profitCents: profit,
               method: method,
@@ -205,15 +317,27 @@ class LumoRepository {
                 costCents: l.product.costCents,
               ),
             );
-        await db.customUpdate(
-          'UPDATE products SET stock = stock - ?, updated_at = ?, synced_at = NULL WHERE id = ?',
+        final updatedProducts = await db.customUpdate(
+          'UPDATE products SET stock = stock - ?, updated_at = ?, synced_at = NULL '
+          'WHERE id = ? AND deleted_at IS NULL AND stock >= ?',
           variables: [
             Variable.withInt(l.quantity),
             Variable.withDateTime(now),
             Variable.withString(l.product.id),
+            Variable.withInt(l.quantity),
           ],
           updates: {db.products},
         );
+        if (updatedProducts != 1) {
+          final product =
+              await (db.select(db.products)
+                    ..where((product) => product.id.equals(l.product.id)))
+                  .getSingleOrNull();
+          throw StockUnavailableException(
+            productName: product?.name ?? l.product.name,
+            available: product?.stock ?? 0,
+          );
+        }
       }
       return sale;
     });
@@ -225,6 +349,53 @@ class LumoRepository {
           ..orderBy([(s) => OrderingTerm.desc(s.createdAt)])
           ..limit(limit))
         .watch();
+  }
+
+  /// Soft-deletes a sale and its items, restoring the sold quantities to stock.
+  Future<void> deleteSale(String saleId) {
+    return db.transaction(() async {
+      final sale =
+          await (db.select(db.sales)
+                ..where((s) => s.id.equals(saleId) & s.deletedAt.isNull()))
+              .getSingleOrNull();
+      if (sale == null) {
+        throw StateError('La venta no existe o ya fue eliminada.');
+      }
+
+      final items = await (db.select(
+        db.saleItems,
+      )..where((i) => i.saleId.equals(saleId) & i.deletedAt.isNull())).get();
+      final now = DateTime.now();
+
+      for (final item in items) {
+        await db.customUpdate(
+          'UPDATE products SET stock = stock + ?, updated_at = ?, synced_at = NULL WHERE id = ?',
+          variables: [
+            Variable.withInt(item.quantity),
+            Variable.withDateTime(now),
+            Variable.withString(item.productId),
+          ],
+          updates: {db.products},
+        );
+      }
+
+      await (db.update(
+        db.saleItems,
+      )..where((i) => i.saleId.equals(saleId) & i.deletedAt.isNull())).write(
+        SaleItemsCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+          syncedAt: const Value(null),
+        ),
+      );
+      await (db.update(db.sales)..where((s) => s.id.equals(saleId))).write(
+        SalesCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+          syncedAt: const Value(null),
+        ),
+      );
+    });
   }
 
   Stream<TodaySummary> watchToday() {
@@ -256,6 +427,112 @@ class LumoRepository {
             if (day >= 0 && day < 7) totals[day] += s.totalCents;
           }
           return totals;
+        });
+  }
+
+  Stream<SalesReport> watchLast7DaysReport({DateTime? now}) {
+    final today = now ?? DateTime.now();
+    final endDate = DateTime(today.year, today.month, today.day);
+    final startDate = endDate.subtract(const Duration(days: 6));
+    final endExclusive = endDate.add(const Duration(days: 1));
+
+    return db
+        .customSelect(
+          '''
+          SELECT 'sale' AS entry_type, created_at, total_cents AS amount_cents,
+                 profit_cents, method
+          FROM sales
+          WHERE deleted_at IS NULL AND created_at >= ? AND created_at < ?
+          UNION ALL
+          SELECT 'payment' AS entry_type, created_at, amount_cents,
+                 0 AS profit_cents, method
+          FROM credit_payments
+          WHERE deleted_at IS NULL AND created_at >= ? AND created_at < ?
+          ORDER BY created_at ASC
+          ''',
+          variables: [
+            Variable.withDateTime(startDate),
+            Variable.withDateTime(endExclusive),
+            Variable.withDateTime(startDate),
+            Variable.withDateTime(endExclusive),
+          ],
+          readsFrom: {db.sales, db.creditPayments},
+        )
+        .watch()
+        .map((rows) {
+          final salesByMethod = {
+            for (final method in PayMethod.values) method: 0,
+          };
+          final paymentsByMethod = {
+            for (final method in PayMethod.values) method: 0,
+          };
+          final days = List.generate(
+            7,
+            (i) => _SalesReportDayAccumulator(startDate.add(Duration(days: i))),
+          );
+          var salesCount = 0;
+          var salesCents = 0;
+          var paidSalesCents = 0;
+          var fiadoSalesCents = 0;
+          var fiadoPaymentsCents = 0;
+          var profitCents = 0;
+
+          for (final row in rows) {
+            final date = row.read<DateTime>('created_at');
+            final index = DateTime(
+              date.year,
+              date.month,
+              date.day,
+            ).difference(startDate).inDays;
+            if (index < 0 || index >= days.length) continue;
+
+            final method = PayMethod.values.byName(row.read<String>('method'));
+            final amount = row.read<int>('amount_cents');
+            final day = days[index];
+            if (row.read<String>('entry_type') == 'sale') {
+              salesCount++;
+              salesCents += amount;
+              profitCents += row.read<int>('profit_cents');
+              salesByMethod.update(method, (value) => value + amount);
+              day.salesCount++;
+              day.salesCents += amount;
+              day.profitCents += row.read<int>('profit_cents');
+              if (method == PayMethod.fiado) {
+                fiadoSalesCents += amount;
+                day.fiadoSalesCents += amount;
+              } else {
+                paidSalesCents += amount;
+              }
+            } else {
+              fiadoPaymentsCents += amount;
+              paymentsByMethod.update(method, (value) => value + amount);
+              day.fiadoPaymentsCents += amount;
+            }
+          }
+
+          return SalesReport(
+            startDate: startDate,
+            endDate: endDate,
+            salesCount: salesCount,
+            salesCents: salesCents,
+            paidSalesCents: paidSalesCents,
+            fiadoSalesCents: fiadoSalesCents,
+            fiadoPaymentsCents: fiadoPaymentsCents,
+            profitCents: profitCents,
+            salesByMethod: Map.unmodifiable(salesByMethod),
+            fiadoPaymentsByMethod: Map.unmodifiable(paymentsByMethod),
+            days: [
+              for (final day in days)
+                SalesReportDay(
+                  date: day.date,
+                  salesCount: day.salesCount,
+                  salesCents: day.salesCents,
+                  profitCents: day.profitCents,
+                  fiadoSalesCents: day.fiadoSalesCents,
+                  fiadoPaymentsCents: day.fiadoPaymentsCents,
+                ),
+            ],
+          );
         });
   }
 
@@ -518,6 +795,17 @@ class LumoRepository {
           ],
         );
   }
+}
+
+class _SalesReportDayAccumulator {
+  _SalesReportDayAccumulator(this.date);
+
+  final DateTime date;
+  int salesCount = 0;
+  int salesCents = 0;
+  int profitCents = 0;
+  int fiadoSalesCents = 0;
+  int fiadoPaymentsCents = 0;
 }
 
 extension PayMethodLabel on PayMethod {

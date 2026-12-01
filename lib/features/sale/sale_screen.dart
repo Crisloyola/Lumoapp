@@ -34,7 +34,10 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
         title: const Text('Nueva venta'),
         actions: [
           if (cart.isNotEmpty)
-            TextButton(onPressed: ref.read(cartProvider.notifier).clear, child: const Text('Vaciar')),
+            TextButton(
+              onPressed: ref.read(cartProvider.notifier).clear,
+              child: const Text('Vaciar'),
+            ),
         ],
       ),
       body: SafeArea(
@@ -48,7 +51,10 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                 icon: LucideIcons.package,
                 title: 'Primero agrega tus productos',
                 text: 'Con tus productos y precios podrás vender con un toque.',
-                action: FilledButton(onPressed: () => context.go('/productos'), child: const Text('Ir a Productos')),
+                action: FilledButton(
+                  onPressed: () => context.go('/productos'),
+                  child: const Text('Ir a Productos'),
+                ),
               );
             }
             final categories = [
@@ -91,7 +97,11 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                             onSelected: (_) => setState(() => _category = c),
                             showCheckmark: false,
                             selectedColor: LumoColors.ink,
-                            labelStyle: TextStyle(color: _category == c ? Colors.white : LumoColors.ink),
+                            labelStyle: TextStyle(
+                              color: _category == c
+                                  ? Colors.white
+                                  : LumoColors.ink,
+                            ),
                             side: BorderSide.none,
                             backgroundColor: LumoColors.surface,
                             shape: const StadiumBorder(),
@@ -103,14 +113,18 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                 Expanded(
                   child: GridView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 200,
-                      mainAxisExtent: 104,
-                      crossAxisSpacing: 10,
-                      mainAxisSpacing: 10,
-                    ),
+                    gridDelegate:
+                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 200,
+                          mainAxisExtent: 104,
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 10,
+                        ),
                     itemCount: visible.length,
-                    itemBuilder: (_, i) => _ProductTile(product: visible[i], quantity: cart[visible[i].id] ?? 0),
+                    itemBuilder: (_, i) => _ProductTile(
+                      product: visible[i],
+                      quantity: cart[visible[i].id] ?? 0,
+                    ),
                   ),
                 ),
               ],
@@ -127,7 +141,13 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                 decoration: BoxDecoration(
                   color: LumoColors.surface,
                   borderRadius: BorderRadius.circular(24),
-                  boxShadow: const [BoxShadow(color: Color(0x1F17120F), blurRadius: 28, offset: Offset(0, 10))],
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x1F17120F),
+                      blurRadius: 28,
+                      offset: Offset(0, 10),
+                    ),
+                  ],
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -143,7 +163,10 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    FilledButton(onPressed: () => showCheckoutSheet(context), child: Text('Cobrar ${soles(total)}')),
+                    FilledButton(
+                      onPressed: () => showCheckoutSheet(context),
+                      child: Text('Cobrar ${soles(total)}'),
+                    ),
                   ],
                 ),
               ),
@@ -165,12 +188,18 @@ class _ProductTile extends ConsumerWidget {
       color: selected ? LumoColors.brandSoft : LumoColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: selected ? const BorderSide(color: LumoColors.brand, width: 1.5) : BorderSide.none,
+        side: selected
+            ? const BorderSide(color: LumoColors.brand, width: 1.5)
+            : BorderSide.none,
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => ref.read(cartProvider.notifier).add(product),
-        onLongPress: selected ? () => ref.read(cartProvider.notifier).remove(product) : null,
+        onTap: soldOut
+            ? null
+            : () => ref.read(cartProvider.notifier).add(product),
+        onLongPress: selected
+            ? () => ref.read(cartProvider.notifier).remove(product)
+            : null,
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
@@ -180,19 +209,32 @@ class _ProductTile extends ConsumerWidget {
                 product.name,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontWeight: FontWeight.w600, color: selected ? LumoColors.brandInk : LumoColors.ink),
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: selected ? LumoColors.brandInk : LumoColors.ink,
+                ),
               ),
               const Spacer(),
               Row(
                 children: [
-                  Text(soles(product.priceCents), style: const TextStyle(fontFeatures: tabular)),
+                  Text(
+                    soles(product.priceCents),
+                    style: const TextStyle(fontFeatures: tabular),
+                  ),
                   const Spacer(),
                   if (selected)
                     GestureDetector(
-                      onTap: () => ref.read(cartProvider.notifier).remove(product),
+                      onTap: () =>
+                          ref.read(cartProvider.notifier).remove(product),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(color: LumoColors.brand, borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: LumoColors.brand,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                         child: Text(
                           '× $quantity',
                           style: const TextStyle(
@@ -202,9 +244,17 @@ class _ProductTile extends ConsumerWidget {
                           ),
                         ),
                       ),
-                    )
-                  else if (soldOut)
-                    const Text('Agotado', style: TextStyle(fontSize: 13, color: LumoColors.dangerInk)),
+                    ),
+                  if (soldOut) ...[
+                    if (selected) const SizedBox(width: 6),
+                    const Text(
+                      'Agotado',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: LumoColors.dangerInk,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ],

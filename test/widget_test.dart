@@ -1,10 +1,14 @@
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumo/core/money.dart';
+import 'package:lumo/core/theme.dart';
 import 'package:lumo/data/db.dart';
+import 'package:lumo/data/providers.dart';
 import 'package:lumo/data/repository.dart';
+import 'package:lumo/features/reports/sales_report_pdf.dart';
 import 'package:lumo/widgets/common.dart';
 import 'package:lumo/widgets/floating_nav.dart';
 
@@ -44,9 +48,52 @@ void main() {
     final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
     expect(
       snackBar.margin?.resolve(TextDirection.ltr).bottom,
-      greaterThan(floatingNavSpace),
+      floatingNavSpace + 12,
     );
+    expect(snackBar.behavior, SnackBarBehavior.floating);
+    expect(snackBar.backgroundColor, LumoColors.ink);
+    expect(find.byIcon(Icons.info_outline), findsOneWidget);
   });
+
+  testWidgets(
+    'el aviso de venta es compacto y se muestra sobre la navegación',
+    (tester) async {
+      late ScaffoldMessengerState messenger;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(
+              padding: EdgeInsets.only(bottom: floatingNavSpace),
+            ),
+            child: Builder(
+              builder: (context) {
+                messenger = ScaffoldMessenger.of(context);
+                return const Scaffold();
+              },
+            ),
+          ),
+        ),
+      );
+
+      showSuccessSnackBar(
+        messenger,
+        title: 'Venta registrada',
+        details: 'S/ 6.20 · Efectivo · 19:10',
+      );
+      await tester.pump();
+
+      final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
+      expect(
+        snackBar.margin!.resolve(TextDirection.ltr).bottom,
+        floatingNavSpace + 12,
+      );
+      expect(snackBar.behavior, SnackBarBehavior.floating);
+      expect(snackBar.backgroundColor, LumoColors.ink);
+      expect(find.text('Venta registrada'), findsOneWidget);
+      expect(find.text('S/ 6.20 · Efectivo · 19:10'), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsOneWidget);
+    },
+  );
 
   test('los montos se escriben como en Perú', () {
     expect(soles(420), 'S/ 4.20');
@@ -84,6 +131,233 @@ void main() {
     expect((await repo.watchProducts().first).single.stock, 7);
     expect((await repo.watchToday().first).totalCents, 750);
   });
+
+  test(
+    'no permite vender productos agotados ni cantidades mayores al stock',
+    () async {
+      await repo.saveProduct(
+        name: 'Agotado',
+        category: 'Bebidas',
+        priceCents: 250,
+        costCents: 200,
+        stock: 0,
+        minStock: 1,
+      );
+      await repo.saveProduct(
+        name: 'Pocas unidades',
+        category: 'Bebidas',
+        priceCents: 250,
+        costCents: 200,
+        stock: 2,
+        minStock: 1,
+      );
+      final products = await repo.watchProducts().first;
+      final soldOut = products.firstWhere(
+        (product) => product.name == 'Agotado',
+      );
+      final limited = products.firstWhere(
+        (product) => product.name == 'Pocas unidades',
+      );
+
+      await expectLater(
+        repo.checkout([CartLine(soldOut, 1)], PayMethod.efectivo),
+        throwsA(isA<StockUnavailableException>()),
+      );
+      await repo.saveProduct(
+        id: limited.id,
+        name: limited.name,
+        category: limited.category,
+        priceCents: limited.priceCents,
+        costCents: limited.costCents,
+        stock: 0,
+        minStock: limited.minStock,
+      );
+      await expectLater(
+        repo.checkout([CartLine(limited, 1)], PayMethod.efectivo),
+        throwsA(isA<StockUnavailableException>()),
+      );
+      await repo.saveProduct(
+        id: limited.id,
+        name: limited.name,
+        category: limited.category,
+        priceCents: limited.priceCents,
+        costCents: limited.costCents,
+        stock: 2,
+        minStock: limited.minStock,
+      );
+      await expectLater(
+        repo.checkout([CartLine(limited, 3)], PayMethod.efectivo),
+        throwsA(isA<StockUnavailableException>()),
+      );
+
+      expect(await repo.watchRecentSales().first, isEmpty);
+      expect((await repo.watchToday().first).count, 0);
+      final currentProducts = await repo.watchProducts().first;
+      expect(
+        currentProducts
+            .firstWhere((product) => product.name == 'Agotado')
+            .stock,
+        0,
+      );
+      expect(
+        currentProducts
+            .firstWhere((product) => product.name == 'Pocas unidades')
+            .stock,
+        2,
+      );
+    },
+  );
+
+  test('el carrito no agrega productos agotados ni supera el stock', () async {
+    await repo.saveProduct(
+      name: 'Agotado',
+      category: 'Bebidas',
+      priceCents: 250,
+      costCents: 200,
+      stock: 0,
+      minStock: 1,
+    );
+    await repo.saveProduct(
+      name: 'Limitado',
+      category: 'Bebidas',
+      priceCents: 250,
+      costCents: 200,
+      stock: 2,
+      minStock: 1,
+    );
+    final products = await repo.watchProducts().first;
+    final soldOut = products.firstWhere((product) => product.name == 'Agotado');
+    final limited = products.firstWhere(
+      (product) => product.name == 'Limitado',
+    );
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    final cart = container.read(cartProvider.notifier);
+    cart.add(soldOut);
+    cart.add(limited);
+    cart.add(limited);
+    cart.add(limited);
+
+    expect(container.read(cartProvider), {limited.id: 2});
+  });
+
+  test(
+    'eliminar venta devuelve stock y actualiza ventas y saldo fiado',
+    () async {
+      await repo.saveProduct(
+        name: 'Gaseosa',
+        category: 'Bebidas',
+        priceCents: 250,
+        costCents: 200,
+        stock: 10,
+        minStock: 3,
+      );
+      final product = (await repo.watchProducts().first).single;
+      final customer = await repo.addCustomer('Rosa');
+      final sale = await repo.checkout(
+        [CartLine(product, 3)],
+        PayMethod.fiado,
+        customerId: customer.id,
+      );
+
+      expect((await repo.watchProducts().first).single.stock, 7);
+      expect((await repo.watchToday().first).totalCents, 750);
+      expect(
+        (await repo.watchCustomerBalances().first).single.balanceCents,
+        750,
+      );
+
+      await repo.deleteSale(sale.id);
+
+      expect((await repo.watchProducts().first).single.stock, 10);
+      expect((await repo.watchToday().first).totalCents, 0);
+      expect((await repo.watchToday().first).count, 0);
+      expect(await repo.watchRecentSales().first, isEmpty);
+      expect((await repo.watchCustomerBalances().first).single.balanceCents, 0);
+      expect(await repo.saleItems(sale.id), isEmpty);
+      await expectLater(repo.deleteSale(sale.id), throwsStateError);
+      expect((await repo.watchProducts().first).single.stock, 10);
+    },
+  );
+
+  test(
+    'la numeración se reinicia al eliminar todas las ventas activas',
+    () async {
+      await repo.saveProduct(
+        name: 'Gaseosa',
+        category: 'Bebidas',
+        priceCents: 250,
+        costCents: 200,
+        stock: 10,
+        minStock: 3,
+      );
+      final product = (await repo.watchProducts().first).single;
+
+      final first = await repo.checkout([
+        CartLine(product, 1),
+      ], PayMethod.efectivo);
+      final second = await repo.checkout([
+        CartLine(product, 1),
+      ], PayMethod.efectivo);
+      expect((first.number, second.number), (1, 2));
+
+      await repo.deleteSale(second.id);
+      final third = await repo.checkout([
+        CartLine(product, 1),
+      ], PayMethod.efectivo);
+      expect(third.number, 3);
+
+      await repo.deleteSale(first.id);
+      await repo.deleteSale(third.id);
+      final next = await repo.checkout([
+        CartLine(product, 1),
+      ], PayMethod.efectivo);
+
+      expect(next.number, 1);
+    },
+  );
+
+  test(
+    'el reporte de siete días resume ventas, fiados, cobros y ganancia',
+    () async {
+      await repo.saveProduct(
+        name: 'Gaseosa',
+        category: 'Bebidas',
+        priceCents: 250,
+        costCents: 200,
+        stock: 10,
+        minStock: 3,
+      );
+      final product = (await repo.watchProducts().first).single;
+      final customer = await repo.addCustomer('Rosa');
+
+      await repo.checkout([CartLine(product, 2)], PayMethod.yape);
+      await repo.checkout(
+        [CartLine(product, 1)],
+        PayMethod.fiado,
+        customerId: customer.id,
+      );
+      await repo.addCreditPayment(customer.id, 100, PayMethod.efectivo);
+
+      final report = await repo.watchLast7DaysReport(now: DateTime.now()).first;
+
+      expect(report.salesCount, 2);
+      expect(report.salesCents, 750);
+      expect(report.paidSalesCents, 500);
+      expect(report.fiadoSalesCents, 250);
+      expect(report.fiadoPaymentsCents, 100);
+      expect(report.profitCents, 150);
+      expect(report.salesByMethod[PayMethod.yape], 500);
+      expect(report.salesByMethod[PayMethod.fiado], 250);
+      expect(report.fiadoPaymentsByMethod[PayMethod.efectivo], 100);
+      expect(report.days, hasLength(7));
+      expect(report.days.last.salesCount, 2);
+
+      final pdf = await buildSalesReportPdf(report);
+      expect(pdf.take(4).toList(), [0x25, 0x50, 0x44, 0x46]);
+    },
+  );
 
   test('el saldo de fiado baja con los pagos', () async {
     await repo.saveProduct(

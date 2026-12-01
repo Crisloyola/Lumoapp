@@ -17,6 +17,7 @@ import 'features/auth/auth_screen.dart';
 import 'features/credit/credit_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/products/products_screen.dart';
+import 'features/reports/reports_screen.dart';
 import 'features/sale/sale_screen.dart';
 import 'widgets/floating_nav.dart';
 
@@ -91,6 +92,7 @@ final _router = GoRouter(
     ),
     GoRoute(path: '/cuenta', builder: (_, _) => const AccountScreen()),
     GoRoute(path: '/ia', builder: (_, _) => const AiScreen()),
+    GoRoute(path: '/reportes', builder: (_, _) => const ReportsScreen()),
     GoRoute(path: '/pro', builder: (_, _) => const ProScreen()),
   ],
 );

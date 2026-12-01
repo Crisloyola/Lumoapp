@@ -101,9 +101,20 @@ class HomeScreen extends ConsumerWidget {
               label: const Text('Nueva venta'),
             ),
             const SizedBox(height: 24),
-            Text(
-              'Últimas ventas',
-              style: Theme.of(context).textTheme.titleMedium,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Últimas ventas',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => context.push('/reportes'),
+                  icon: const Icon(LucideIcons.chartColumn, size: 18),
+                  label: const Text('Reportes'),
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             if (sales.isEmpty)

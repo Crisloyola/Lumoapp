@@ -7,8 +7,10 @@ import '../../core/theme.dart';
 import '../../data/db.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
+import '../../widgets/common.dart';
 
 Future<void> showSaleDetailsSheet(BuildContext context, {required Sale sale}) {
+  final messenger = ScaffoldMessenger.of(context);
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -27,7 +29,11 @@ Future<void> showSaleDetailsSheet(BuildContext context, {required Sale sale}) {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         child: Material(
           color: LumoColors.background,
-          child: _SaleDetails(sale: sale, scrollController: controller),
+          child: _SaleDetails(
+            sale: sale,
+            scrollController: controller,
+            messenger: messenger,
+          ),
         ),
       ),
     ),
@@ -35,10 +41,15 @@ Future<void> showSaleDetailsSheet(BuildContext context, {required Sale sale}) {
 }
 
 class _SaleDetails extends ConsumerStatefulWidget {
-  const _SaleDetails({required this.sale, required this.scrollController});
+  const _SaleDetails({
+    required this.sale,
+    required this.scrollController,
+    required this.messenger,
+  });
 
   final Sale sale;
   final ScrollController scrollController;
+  final ScaffoldMessengerState messenger;
 
   @override
   ConsumerState<_SaleDetails> createState() => _SaleDetailsState();
@@ -46,6 +57,7 @@ class _SaleDetails extends ConsumerStatefulWidget {
 
 class _SaleDetailsState extends ConsumerState<_SaleDetails> {
   late Future<_SaleDetailsData> _details;
+  bool _deleting = false;
 
   @override
   void initState() {
@@ -61,6 +73,67 @@ class _SaleDetailsState extends ConsumerState<_SaleDetails> {
         ? null
         : await repository.customerById(customerId);
     return _SaleDetailsData(items: items, customer: customer);
+  }
+
+  Future<void> _deleteSale() async {
+    final sale = widget.sale;
+    final number = sale.number.toString().padLeft(4, '0');
+    final isCredit = sale.method == PayMethod.fiado;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('¿Eliminar venta #$number?'),
+        content: Text(
+          isCredit
+              ? 'Se quitará de tus ventas y fiados, y los productos volverán al inventario. Los pagos registrados del cliente se conservarán.'
+              : 'Se quitará de tus ventas y los productos volverán al inventario. Esta acción no se puede deshacer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: LumoColors.dangerInk,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _deleting = true);
+    try {
+      await ref.read(repositoryProvider).deleteSale(sale.id);
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+      showSuccessSnackBar(
+        widget.messenger,
+        title: 'Venta eliminada',
+        details: 'Inventario actualizado',
+      );
+    } on StateError {
+      if (!mounted) return;
+      setState(() => _deleting = false);
+      showLumoSnack(
+        context,
+        'Esta venta ya fue eliminada.',
+        type: LumoNoticeType.error,
+        aboveFloatingNav: true,
+      );
+    } on Exception catch (error) {
+      if (!mounted) return;
+      setState(() => _deleting = false);
+      showLumoSnack(
+        context,
+        'No se pudo eliminar la venta: $error',
+        type: LumoNoticeType.error,
+        aboveFloatingNav: true,
+      );
+    }
   }
 
   @override
@@ -234,6 +307,24 @@ class _SaleDetailsState extends ConsumerState<_SaleDetails> {
           label: 'Ganancia estimada',
           amount: sale.profitCents,
           muted: true,
+        ),
+        const SizedBox(height: 20),
+        OutlinedButton.icon(
+          onPressed: _deleting ? null : _deleteSale,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: LumoColors.dangerInk,
+            side: BorderSide(
+              color: LumoColors.dangerInk.withValues(alpha: 0.3),
+            ),
+          ),
+          icon: _deleting
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.delete_outline),
+          label: Text(_deleting ? 'Eliminando…' : 'Eliminar venta'),
         ),
       ],
     );

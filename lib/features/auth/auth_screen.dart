@@ -12,18 +12,24 @@ final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
 /// Turns Supabase auth errors into short Spanish messages.
 String authMessage(Object e) {
-  if (e is! AuthException) return 'Sin conexión. Revisa tu internet e inténtalo otra vez.';
+  if (e is! AuthException)
+    return 'Sin conexión. Revisa tu internet e inténtalo otra vez.';
   final m = e.message.toLowerCase();
-  if (m.contains('invalid login credentials')) return 'Correo o contraseña incorrectos.';
-  if (m.contains('email not confirmed')) return 'Primero confirma tu correo con el enlace que te enviamos.';
-  if (m.contains('already registered') || m.contains('already been registered')) {
+  if (m.contains('invalid login credentials'))
+    return 'Correo o contraseña incorrectos.';
+  if (m.contains('email not confirmed'))
+    return 'Primero confirma tu correo con el enlace que te enviamos.';
+  if (m.contains('already registered') ||
+      m.contains('already been registered')) {
     return 'Ese correo ya tiene una cuenta. Ingresa con tu contraseña.';
   }
   if (m.contains('password') && (m.contains('least') || m.contains('weak'))) {
     return 'La contraseña es muy débil. Usa al menos 8 caracteres.';
   }
-  if (m.contains('rate') || e.statusCode == '429') return 'Demasiados intentos. Espera unos minutos.';
-  if (m.contains('same') && m.contains('password')) return 'La nueva contraseña debe ser distinta a la anterior.';
+  if (m.contains('rate') || e.statusCode == '429')
+    return 'Demasiados intentos. Espera unos minutos.';
+  if (m.contains('same') && m.contains('password'))
+    return 'La nueva contraseña debe ser distinta a la anterior.';
   return 'Algo salió mal. Inténtalo otra vez.';
 }
 
@@ -62,7 +68,9 @@ class _AuthScreenState extends State<AuthScreen> {
     try {
       await action();
     } catch (e) {
-      if (mounted) showLumoSnack(context, authMessage(e));
+      if (mounted) {
+        showLumoSnack(context, authMessage(e), type: LumoNoticeType.error);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -75,7 +83,9 @@ class _AuthScreenState extends State<AuthScreen> {
 
     // On success the router sees the new session and opens the app by itself.
     if (!_register) {
-      await _run(() => _auth.signInWithPassword(email: email, password: password));
+      await _run(
+        () => _auth.signInWithPassword(email: email, password: password),
+      );
       return;
     }
     await _run(() async {
@@ -92,19 +102,31 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _forgotPassword() async {
     final email = _email.text.trim();
     if (!_emailPattern.hasMatch(email)) {
-      showLumoSnack(context, 'Escribe tu correo arriba y vuelve a tocar "¿Olvidaste tu contraseña?".');
+      showLumoSnack(
+        context,
+        'Escribe tu correo arriba y vuelve a tocar "¿Olvidaste tu contraseña?".',
+      );
       return;
     }
     await _run(() async {
       await _auth.resetPasswordForEmail(email, redirectTo: Env.authRedirect);
-      if (mounted) showLumoSnack(context, 'Te enviamos un correo a $email para cambiar tu contraseña.');
+      if (mounted) {
+        showLumoSnack(
+          context,
+          'Te enviamos un correo a $email para cambiar tu contraseña.',
+          type: LumoNoticeType.success,
+        );
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
     if (_pendingEmail != null) {
-      return _ConfirmEmail(email: _pendingEmail!, onBack: () => setState(() => _pendingEmail = null));
+      return _ConfirmEmail(
+        email: _pendingEmail!,
+        onBack: () => setState(() => _pendingEmail = null),
+      );
     }
 
     return Scaffold(
@@ -114,7 +136,12 @@ class _AuthScreenState extends State<AuthScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
             children: [
-              Text('Lumo', style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: LumoColors.brand)),
+              Text(
+                'Lumo',
+                style: Theme.of(
+                  context,
+                ).textTheme.headlineMedium?.copyWith(color: LumoColors.brand),
+              ),
               const SizedBox(height: 8),
               Text(
                 _register ? 'Crea tu cuenta' : 'Ingresa a tu negocio',
@@ -135,15 +162,22 @@ class _AuthScreenState extends State<AuthScreen> {
                 ],
                 selected: {_register},
                 showSelectedIcon: false,
-                onSelectionChanged: _busy ? null : (s) => setState(() => _register = s.first),
+                onSelectionChanged: _busy
+                    ? null
+                    : (s) => setState(() => _register = s.first),
               ),
               const SizedBox(height: 20),
               if (_register) ...[
                 TextFormField(
                   controller: _business,
                   textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Nombre de tu negocio', hintText: 'Bodega Rosita'),
-                  validator: (v) => (v ?? '').trim().isEmpty ? 'Escribe el nombre de tu negocio' : null,
+                  decoration: const InputDecoration(
+                    labelText: 'Nombre de tu negocio',
+                    hintText: 'Bodega Rosita',
+                  ),
+                  validator: (v) => (v ?? '').trim().isEmpty
+                      ? 'Escribe el nombre de tu negocio'
+                      : null,
                 ),
                 const SizedBox(height: 12),
               ],
@@ -152,25 +186,35 @@ class _AuthScreenState extends State<AuthScreen> {
                 keyboardType: TextInputType.emailAddress,
                 autofillHints: const [AutofillHints.email],
                 decoration: const InputDecoration(labelText: 'Correo'),
-                validator: (v) => _emailPattern.hasMatch((v ?? '').trim()) ? null : 'Escribe un correo válido',
+                validator: (v) => _emailPattern.hasMatch((v ?? '').trim())
+                    ? null
+                    : 'Escribe un correo válido',
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _password,
                 obscureText: !_showPassword,
-                autofillHints: [_register ? AutofillHints.newPassword : AutofillHints.password],
+                autofillHints: [
+                  _register
+                      ? AutofillHints.newPassword
+                      : AutofillHints.password,
+                ],
                 decoration: InputDecoration(
                   labelText: 'Contraseña',
                   helperText: _register ? 'Al menos 8 caracteres' : null,
                   suffixIcon: IconButton(
                     tooltip: _showPassword ? 'Ocultar' : 'Mostrar',
-                    icon: Icon(_showPassword ? LucideIcons.eyeOff : LucideIcons.eye),
-                    onPressed: () => setState(() => _showPassword = !_showPassword),
+                    icon: Icon(
+                      _showPassword ? LucideIcons.eyeOff : LucideIcons.eye,
+                    ),
+                    onPressed: () =>
+                        setState(() => _showPassword = !_showPassword),
                   ),
                 ),
                 validator: (v) {
                   if ((v ?? '').isEmpty) return 'Escribe tu contraseña';
-                  if (_register && v!.length < 8) return 'Usa al menos 8 caracteres';
+                  if (_register && v!.length < 8)
+                    return 'Usa al menos 8 caracteres';
                   return null;
                 },
                 onFieldSubmitted: (_) => _register ? null : _submit(),
@@ -180,18 +224,29 @@ class _AuthScreenState extends State<AuthScreen> {
                 TextFormField(
                   controller: _confirm,
                   obscureText: !_showPassword,
-                  decoration: const InputDecoration(labelText: 'Repite la contraseña'),
-                  validator: (v) => v == _password.text ? null : 'Las contraseñas no coinciden',
+                  decoration: const InputDecoration(
+                    labelText: 'Repite la contraseña',
+                  ),
+                  validator: (v) => v == _password.text
+                      ? null
+                      : 'Las contraseñas no coinciden',
                   onFieldSubmitted: (_) => _submit(),
                 ),
               ],
               const SizedBox(height: 24),
               FilledButton(
                 onPressed: _busy ? null : _submit,
-                child: Text(_busy ? 'Un momento…' : (_register ? 'Crear cuenta' : 'Ingresar')),
+                child: Text(
+                  _busy
+                      ? 'Un momento…'
+                      : (_register ? 'Crear cuenta' : 'Ingresar'),
+                ),
               ),
               if (!_register)
-                TextButton(onPressed: _busy ? null : _forgotPassword, child: const Text('¿Olvidaste tu contraseña?')),
+                TextButton(
+                  onPressed: _busy ? null : _forgotPassword,
+                  child: const Text('¿Olvidaste tu contraseña?'),
+                ),
             ],
           ),
         ),
@@ -215,10 +270,22 @@ class _ConfirmEmailState extends State<_ConfirmEmail> {
   Future<void> _resend() async {
     setState(() => _busy = true);
     try {
-      await _auth.resend(type: OtpType.signup, email: widget.email, emailRedirectTo: Env.authRedirect);
-      if (mounted) showLumoSnack(context, 'Te reenviamos el correo.');
+      await _auth.resend(
+        type: OtpType.signup,
+        email: widget.email,
+        emailRedirectTo: Env.authRedirect,
+      );
+      if (mounted) {
+        showLumoSnack(
+          context,
+          'Te reenviamos el correo.',
+          type: LumoNoticeType.success,
+        );
+      }
     } catch (e) {
-      if (mounted) showLumoSnack(context, authMessage(e));
+      if (mounted) {
+        showLumoSnack(context, authMessage(e), type: LumoNoticeType.error);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -236,8 +303,14 @@ class _ConfirmEmailState extends State<_ConfirmEmail> {
               'Si lo abres en otro lado, vuelve aquí e ingresa con tu contraseña.',
           action: Column(
             children: [
-              FilledButton(onPressed: _busy ? null : _resend, child: const Text('Reenviar correo')),
-              TextButton(onPressed: widget.onBack, child: const Text('Ya confirmé, ingresar')),
+              FilledButton(
+                onPressed: _busy ? null : _resend,
+                child: const Text('Reenviar correo'),
+              ),
+              TextButton(
+                onPressed: widget.onBack,
+                child: const Text('Ya confirmé, ingresar'),
+              ),
             ],
           ),
         ),
@@ -272,10 +345,16 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
     try {
       await _auth.updateUser(UserAttributes(password: _password.text));
       if (!mounted) return;
-      showLumoSnack(context, 'Listo, tu contraseña cambió.');
+      showLumoSnack(
+        context,
+        'Listo, tu contraseña cambió.',
+        type: LumoNoticeType.success,
+      );
       widget.onDone();
     } catch (e) {
-      if (mounted) showLumoSnack(context, authMessage(e));
+      if (mounted) {
+        showLumoSnack(context, authMessage(e), type: LumoNoticeType.error);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -296,12 +375,19 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
                 obscureText: true,
                 autofocus: true,
                 autofillHints: const [AutofillHints.newPassword],
-                decoration: const InputDecoration(labelText: 'Nueva contraseña', helperText: 'Al menos 8 caracteres'),
-                validator: (v) => (v ?? '').length < 8 ? 'Usa al menos 8 caracteres' : null,
+                decoration: const InputDecoration(
+                  labelText: 'Nueva contraseña',
+                  helperText: 'Al menos 8 caracteres',
+                ),
+                validator: (v) =>
+                    (v ?? '').length < 8 ? 'Usa al menos 8 caracteres' : null,
                 onFieldSubmitted: (_) => _save(),
               ),
               const SizedBox(height: 24),
-              FilledButton(onPressed: _busy ? null : _save, child: const Text('Guardar contraseña')),
+              FilledButton(
+                onPressed: _busy ? null : _save,
+                child: const Text('Guardar contraseña'),
+              ),
             ],
           ),
         ),

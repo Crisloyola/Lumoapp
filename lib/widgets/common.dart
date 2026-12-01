@@ -140,18 +140,101 @@ Widget stockPill(int stock, int minStock) {
   );
 }
 
-void showLumoSnack(BuildContext context, String message) {
-  final bottomPadding = MediaQuery.paddingOf(context).bottom;
-  final navMargin = bottomPadding >= floatingNavSpace
-      ? EdgeInsets.fromLTRB(16, 0, 16, bottomPadding + 12)
-      : null;
-  ScaffoldMessenger.of(context)
+enum LumoNoticeType { info, success, error }
+
+void showLumoSnack(
+  BuildContext context,
+  String message, {
+  LumoNoticeType type = LumoNoticeType.info,
+  bool aboveFloatingNav = false,
+}) {
+  final hasFloatingNav =
+      aboveFloatingNav ||
+      MediaQuery.paddingOf(context).bottom >= floatingNavSpace;
+  _showLumoNotice(
+    ScaffoldMessenger.of(context),
+    title: message,
+    type: type,
+    bottomMargin: hasFloatingNav ? floatingNavSpace + 12 : 12,
+  );
+}
+
+void showSuccessSnackBar(
+  ScaffoldMessengerState messenger, {
+  required String title,
+  required String details,
+}) {
+  _showLumoNotice(
+    messenger,
+    title: title,
+    details: details,
+    type: LumoNoticeType.success,
+    bottomMargin: floatingNavSpace + 12,
+  );
+}
+
+void _showLumoNotice(
+  ScaffoldMessengerState messenger, {
+  required String title,
+  String? details,
+  required LumoNoticeType type,
+  required double bottomMargin,
+}) {
+  final icon = switch (type) {
+    LumoNoticeType.info => Icons.info_outline,
+    LumoNoticeType.success => Icons.check,
+    LumoNoticeType.error => Icons.error_outline,
+  };
+  messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(message),
+        content: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: const BoxDecoration(
+                color: LumoColors.brand,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: Colors.white, size: 21),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontWeight: details == null
+                          ? FontWeight.w600
+                          : FontWeight.w700,
+                    ),
+                  ),
+                  if (details != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      details,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+        duration: const Duration(seconds: 3),
         behavior: SnackBarBehavior.floating,
-        margin: navMargin,
+        backgroundColor: LumoColors.ink,
+        elevation: 8,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        margin: EdgeInsets.fromLTRB(16, 0, 16, bottomMargin),
       ),
     );
 }

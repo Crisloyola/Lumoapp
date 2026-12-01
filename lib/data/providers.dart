@@ -9,13 +9,28 @@ final databaseProvider = Provider<AppDatabase>((ref) {
   return db;
 });
 
-final repositoryProvider = Provider<LumoRepository>((ref) => LumoRepository(ref.watch(databaseProvider)));
+final repositoryProvider = Provider<LumoRepository>(
+  (ref) => LumoRepository(ref.watch(databaseProvider)),
+);
 
-final productsProvider = StreamProvider<List<Product>>((ref) => ref.watch(repositoryProvider).watchProducts());
-final lowStockProvider = StreamProvider<List<Product>>((ref) => ref.watch(repositoryProvider).watchLowStock());
-final todayProvider = StreamProvider<TodaySummary>((ref) => ref.watch(repositoryProvider).watchToday());
-final last7DaysProvider = StreamProvider<List<int>>((ref) => ref.watch(repositoryProvider).watchLast7Days());
-final recentSalesProvider = StreamProvider<List<Sale>>((ref) => ref.watch(repositoryProvider).watchRecentSales());
+final productsProvider = StreamProvider<List<Product>>(
+  (ref) => ref.watch(repositoryProvider).watchProducts(),
+);
+final lowStockProvider = StreamProvider<List<Product>>(
+  (ref) => ref.watch(repositoryProvider).watchLowStock(),
+);
+final todayProvider = StreamProvider<TodaySummary>(
+  (ref) => ref.watch(repositoryProvider).watchToday(),
+);
+final last7DaysProvider = StreamProvider<List<int>>(
+  (ref) => ref.watch(repositoryProvider).watchLast7Days(),
+);
+final recentSalesProvider = StreamProvider<List<Sale>>(
+  (ref) => ref.watch(repositoryProvider).watchRecentSales(),
+);
+final last7DaysSalesReportProvider = StreamProvider<SalesReport>(
+  (ref) => ref.watch(repositoryProvider).watchLast7DaysReport(),
+);
 final customerBalancesProvider = StreamProvider<List<CustomerBalance>>(
   (ref) => ref.watch(repositoryProvider).watchCustomerBalances(),
 );
@@ -25,7 +40,11 @@ class CartNotifier extends Notifier<Map<String, int>> {
   @override
   Map<String, int> build() => const {};
 
-  void add(Product p) => state = {...state, p.id: (state[p.id] ?? 0) + 1};
+  void add(Product p) {
+    final quantity = state[p.id] ?? 0;
+    if (p.stock <= 0 || quantity >= p.stock) return;
+    state = {...state, p.id: quantity + 1};
+  }
 
   void remove(Product p) {
     final q = (state[p.id] ?? 0) - 1;
@@ -35,7 +54,9 @@ class CartNotifier extends Notifier<Map<String, int>> {
   void clear() => state = const {};
 }
 
-final cartProvider = NotifierProvider<CartNotifier, Map<String, int>>(CartNotifier.new);
+final cartProvider = NotifierProvider<CartNotifier, Map<String, int>>(
+  CartNotifier.new,
+);
 
 /// Cart lines resolved against the current product list.
 final cartLinesProvider = Provider<List<CartLine>>((ref) {
