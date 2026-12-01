@@ -12,8 +12,13 @@ typedef NavItem = ({IconData icon, IconData selectedIcon, String label});
 
 /// Floating pill bar: two tabs, the Lumo IA button in the middle, two tabs.
 class FloatingNav extends StatelessWidget {
-  const FloatingNav({super.key, required this.items, required this.index, required this.onSelect, required this.onAi})
-    : assert(items.length == 4);
+  const FloatingNav({
+    super.key,
+    required this.items,
+    required this.index,
+    required this.onSelect,
+    required this.onAi,
+  }) : assert(items.length == 4);
 
   final List<NavItem> items;
   final int index;
@@ -23,7 +28,11 @@ class FloatingNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget tab(int i) => Expanded(
-      child: _Tab(item: items[i], selected: i == index, onTap: () => onSelect(i)),
+      child: _Tab(
+        item: items[i],
+        selected: i == index,
+        onTap: () => onSelect(i),
+      ),
     );
 
     return SafeArea(
@@ -37,8 +46,16 @@ class FloatingNav extends StatelessWidget {
             color: LumoColors.surface,
             borderRadius: BorderRadius.circular(28),
             boxShadow: const [
-              BoxShadow(color: Color(0x1A17120F), blurRadius: 30, offset: Offset(0, 12)),
-              BoxShadow(color: Color(0x0D17120F), blurRadius: 4, offset: Offset(0, 1)),
+              BoxShadow(
+                color: Color(0x1A17120F),
+                blurRadius: 30,
+                offset: Offset(0, 12),
+              ),
+              BoxShadow(
+                color: Color(0x0D17120F),
+                blurRadius: 4,
+                offset: Offset(0, 1),
+              ),
             ],
           ),
           padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -93,7 +110,8 @@ class _Tab extends StatelessWidget {
                 ),
                 child: AnimatedSwitcher(
                   duration: Motion.fast,
-                  transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                  transitionBuilder: (c, a) =>
+                      ScaleTransition(scale: a, child: c),
                   child: Icon(
                     selected ? item.selectedIcon : item.icon,
                     key: ValueKey(selected),
@@ -130,9 +148,12 @@ class _AiButton extends StatefulWidget {
   State<_AiButton> createState() => _AiButtonState();
 }
 
-class _AiButtonState extends State<_AiButton> with SingleTickerProviderStateMixin {
-  late final _glow = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))
-    ..repeat(reverse: true);
+class _AiButtonState extends State<_AiButton>
+    with SingleTickerProviderStateMixin {
+  late final _glow = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2400),
+  )..repeat(reverse: true);
 
   @override
   void dispose() {
@@ -159,7 +180,9 @@ class _AiButtonState extends State<_AiButton> with SingleTickerProviderStateMixi
             child: AnimatedBuilder(
               animation: _glow,
               builder: (context, child) {
-                final t = reduceMotion ? 0.5 : Curves.easeInOut.transform(_glow.value);
+                final t = reduceMotion
+                    ? 0.5
+                    : Curves.easeInOut.transform(_glow.value);
                 return DecoratedBox(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
@@ -184,7 +207,11 @@ class _AiButtonState extends State<_AiButton> with SingleTickerProviderStateMixi
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xFF9A7BFF), Color(0xFF6A4DFF), Color(0xFFB04DFF)],
+                    colors: [
+                      Color(0xFF9A7BFF),
+                      Color(0xFF6A4DFF),
+                      Color(0xFFB04DFF),
+                    ],
                     stops: [0, 0.55, 1],
                   ),
                 ),

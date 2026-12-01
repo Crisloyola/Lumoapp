@@ -47,11 +47,15 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                   SegmentedButton<bool>(
                     segments: const [
                       ButtonSegment(value: false, label: Text('Mensual')),
-                      ButtonSegment(value: true, label: Text('Anual · 2 meses gratis')),
+                      ButtonSegment(
+                        value: true,
+                        label: Text('Anual · 2 meses gratis'),
+                      ),
                     ],
                     selected: {_yearly},
                     showSelectedIcon: false,
-                    onSelectionChanged: (s) => setState(() => _yearly = s.first),
+                    onSelectionChanged: (s) =>
+                        setState(() => _yearly = s.first),
                   ),
                   const SizedBox(height: 16),
                   for (final plan in Plan.values) ...[
@@ -69,7 +73,11 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                     'El pago se hace con tu cuenta de Google Play. Cancela cuando quieras en '
                     'Google Play > Pagos y suscripciones; sigues con tu plan hasta el final del periodo '
                     'y luego pasas a Gratis sin perder tus datos.',
-                    style: TextStyle(color: LumoColors.muted, fontSize: 13, height: 1.45),
+                    style: TextStyle(
+                      color: LumoColors.muted,
+                      fontSize: 13,
+                      height: 1.45,
+                    ),
                   ),
                 ],
               ),
@@ -81,8 +89,12 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                 border: Border(top: BorderSide(color: Color(0x0F000000))),
               ),
               child: FilledButton(
-                onPressed: selectedIsCurrent || _selected == Plan.free ? null : _subscribe,
-                style: FilledButton.styleFrom(backgroundColor: LumoColors.brand),
+                onPressed: selectedIsCurrent || _selected == Plan.free
+                    ? null
+                    : _subscribe,
+                style: FilledButton.styleFrom(
+                  backgroundColor: LumoColors.brand,
+                ),
                 child: Text(switch (_selected) {
                   _ when selectedIsCurrent => 'Es tu plan actual',
                   Plan.free => 'Plan Gratis',
@@ -108,10 +120,17 @@ class _Hero extends StatelessWidget {
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          decoration: BoxDecoration(color: LumoColors.brand, borderRadius: BorderRadius.circular(99)),
+          decoration: BoxDecoration(
+            color: LumoColors.brand,
+            borderRadius: BorderRadius.circular(99),
+          ),
           child: const Text(
             'Lumo Pro',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -134,14 +153,20 @@ class _Hero extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: icon == null ? LumoColors.aiSoft : LumoColors.brandSoft,
+                    color: icon == null
+                        ? LumoColors.aiSoft
+                        : LumoColors.brandSoft,
                     borderRadius: BorderRadius.circular(11),
                   ),
                   alignment: Alignment.center,
-                  child: icon == null ? const AiSpark(size: 18) : Icon(icon, size: 20, color: LumoColors.brandInk),
+                  child: icon == null
+                      ? const AiSpark(size: 18)
+                      : Icon(icon, size: 20, color: LumoColors.brandInk),
                 ),
                 const SizedBox(width: 12),
-                Expanded(child: Text(text, style: const TextStyle(fontSize: 15))),
+                Expanded(
+                  child: Text(text, style: const TextStyle(fontSize: 15)),
+                ),
               ],
             ),
           ),
@@ -166,13 +191,18 @@ class _PlanCard extends StatelessWidget {
 
   String get _price {
     if (!plan.isPaid) return 'S/ 0';
-    return soles(yearly ? plan.yearlyCents : plan.monthlyCents).replaceAll('.00', '');
+    return soles(
+      yearly ? plan.yearlyCents : plan.monthlyCents,
+    ).replaceAll('.00', '');
   }
 
   String get _sub {
     if (!plan.isPaid) return 'Gratis para siempre';
-    if (yearly) return 'al año · equivale a ${soles(plan.yearlyCents ~/ 12)} al mes';
-    return plan == Plan.pro ? 'al mes · ${Plan.trialDays} días gratis para empezar' : 'al mes';
+    if (yearly)
+      return 'al año · equivale a ${soles(plan.yearlyCents ~/ 12)} al mes';
+    return plan == Plan.pro
+        ? 'al mes · ${Plan.trialDays} días gratis para empezar'
+        : 'al mes';
   }
 
   @override
@@ -182,7 +212,10 @@ class _PlanCard extends StatelessWidget {
       color: LumoColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: selected ? LumoColors.brand : const Color(0x14000000), width: selected ? 2 : 1),
+        side: BorderSide(
+          color: selected ? LumoColors.brand : const Color(0x14000000),
+          width: selected ? 2 : 1,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -194,13 +227,24 @@ class _PlanCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text(plan.label, style: Theme.of(context).textTheme.titleLarge),
+                  Text(
+                    plan.label,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                   const SizedBox(width: 8),
                   if (featured)
-                    const Pill('Recomendado', background: LumoColors.brandSoft, foreground: LumoColors.brandInk),
+                    const Pill(
+                      'Recomendado',
+                      background: LumoColors.brandSoft,
+                      foreground: LumoColors.brandInk,
+                    ),
                   if (current) ...[
                     const SizedBox(width: 6),
-                    const Pill('Tu plan', background: LumoColors.success, foreground: LumoColors.successInk),
+                    const Pill(
+                      'Tu plan',
+                      background: LumoColors.success,
+                      foreground: LumoColors.successInk,
+                    ),
                   ],
                   const Spacer(),
                   Icon(
@@ -218,7 +262,13 @@ class _PlanCard extends StatelessWidget {
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.only(bottom: 4),
-                      child: Text(_sub, style: const TextStyle(color: LumoColors.muted, fontSize: 13)),
+                      child: Text(
+                        _sub,
+                        style: const TextStyle(
+                          color: LumoColors.muted,
+                          fontSize: 13,
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -230,9 +280,17 @@ class _PlanCard extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(LucideIcons.check, size: 20, color: featured ? LumoColors.brand : LumoColors.successInk),
+                      Icon(
+                        LucideIcons.check,
+                        size: 20,
+                        color: featured
+                            ? LumoColors.brand
+                            : LumoColors.successInk,
+                      ),
                       const SizedBox(width: 8),
-                      Expanded(child: Text(f, style: const TextStyle(fontSize: 14))),
+                      Expanded(
+                        child: Text(f, style: const TextStyle(fontSize: 14)),
+                      ),
                     ],
                   ),
                 ),

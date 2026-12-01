@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import 'floating_nav.dart';
 import 'motion.dart';
 
 /// White rounded card used across screens.
@@ -34,7 +35,12 @@ class LumoCard extends StatelessWidget {
 
 /// Small colored pill, e.g. stock status.
 class Pill extends StatelessWidget {
-  const Pill(this.text, {super.key, required this.background, required this.foreground});
+  const Pill(
+    this.text, {
+    super.key,
+    required this.background,
+    required this.foreground,
+  });
   final String text;
   final Color background;
   final Color foreground;
@@ -43,10 +49,18 @@ class Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(99)),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(99),
+      ),
       child: Text(
         text,
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: foreground, fontFeatures: tabular),
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: foreground,
+          fontFeatures: tabular,
+        ),
       ),
     );
   }
@@ -54,7 +68,13 @@ class Pill extends StatelessWidget {
 
 /// Centered message for empty lists, with an optional action.
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, required this.icon, required this.title, required this.text, this.action});
+  const EmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.text,
+    this.action,
+  });
   final IconData icon;
   final String title;
   final String text;
@@ -71,11 +91,18 @@ class EmptyState extends StatelessWidget {
             Container(
               width: 64,
               height: 64,
-              decoration: BoxDecoration(color: LumoColors.sand, borderRadius: BorderRadius.circular(20)),
+              decoration: BoxDecoration(
+                color: LumoColors.sand,
+                borderRadius: BorderRadius.circular(20),
+              ),
               child: Icon(icon, size: 30, color: LumoColors.muted),
             ),
             const SizedBox(height: 16),
-            Text(title, style: Theme.of(context).textTheme.titleMedium, textAlign: TextAlign.center),
+            Text(
+              title,
+              style: Theme.of(context).textTheme.titleMedium,
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 6),
             Text(
               text,
@@ -92,15 +119,39 @@ class EmptyState extends StatelessWidget {
 
 /// Stock badge: agotado / bajo / normal.
 Widget stockPill(int stock, int minStock) {
-  if (stock <= 0) return const Pill('Agotado', background: LumoColors.danger, foreground: LumoColors.dangerInk);
-  if (stock <= minStock) {
-    return Pill('Quedan $stock', background: LumoColors.warning, foreground: LumoColors.warningInk);
+  if (stock <= 0) {
+    return const Pill(
+      'Agotado',
+      background: LumoColors.danger,
+      foreground: LumoColors.dangerInk,
+    );
   }
-  return Pill('$stock en stock', background: LumoColors.field, foreground: LumoColors.muted);
+  if (stock <= minStock) {
+    return Pill(
+      'Quedan $stock',
+      background: LumoColors.warning,
+      foreground: LumoColors.warningInk,
+    );
+  }
+  return Pill(
+    '$stock en stock',
+    background: LumoColors.field,
+    foreground: LumoColors.muted,
+  );
 }
 
 void showLumoSnack(BuildContext context, String message) {
+  final bottomPadding = MediaQuery.paddingOf(context).bottom;
+  final navMargin = bottomPadding >= floatingNavSpace
+      ? EdgeInsets.fromLTRB(16, 0, 16, bottomPadding + 12)
+      : null;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        margin: navMargin,
+      ),
+    );
 }

@@ -10,10 +10,12 @@ import '../../data/plan.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../../data/sync_controller.dart';
+import '../ai/ai_screen.dart';
 import '../account/account_screen.dart';
 import '../../widgets/ai_mark.dart';
 import '../../widgets/common.dart';
 import '../../widgets/motion.dart';
+import '../sale/sale_detail_sheet.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -31,7 +33,10 @@ class HomeScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           children: [
-            Text(toBeginningOfSentenceCase(date), style: const TextStyle(color: LumoColors.muted)),
+            Text(
+              toBeginningOfSentenceCase(date),
+              style: const TextStyle(color: LumoColors.muted),
+            ),
             const SizedBox(height: 2),
             Row(
               children: [
@@ -55,24 +60,36 @@ class HomeScreen extends ConsumerWidget {
             const SizedBox(height: 12),
             FadeSlideIn(delay: FadeSlideIn.step(2), child: const _AiCard()),
             const SizedBox(height: 12),
-            FadeSlideIn(delay: FadeSlideIn.step(3), child: const _FreeLimitBanner()),
+            FadeSlideIn(
+              delay: FadeSlideIn.step(3),
+              child: const _FreeLimitBanner(),
+            ),
             if (lowStock.isNotEmpty) ...[
               LumoCard(
                 color: LumoColors.warning,
                 onTap: () => context.go('/productos'),
                 child: Row(
                   children: [
-                    const Icon(LucideIcons.package, color: LumoColors.warningInk),
+                    const Icon(
+                      LucideIcons.package,
+                      color: LumoColors.warningInk,
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         lowStock.length == 1
                             ? '${lowStock.first.name} ${lowStock.first.stock <= 0 ? 'se agotó' : 'está por agotarse'}.'
                             : '${lowStock.length} productos por reponer.',
-                        style: const TextStyle(color: LumoColors.warningInk, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          color: LumoColors.warningInk,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                    const Icon(LucideIcons.chevronRight, color: LumoColors.warningInk),
+                    const Icon(
+                      LucideIcons.chevronRight,
+                      color: LumoColors.warningInk,
+                    ),
                   ],
                 ),
               ),
@@ -84,7 +101,10 @@ class HomeScreen extends ConsumerWidget {
               label: const Text('Nueva venta'),
             ),
             const SizedBox(height: 24),
-            Text('Últimas ventas', style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              'Últimas ventas',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 8),
             if (sales.isEmpty)
               const Padding(
@@ -100,7 +120,11 @@ class HomeScreen extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: LumoCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    onTap: () => showSaleDetailsSheet(context, sale: s),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     child: Row(
                       children: [
                         Expanded(
@@ -109,18 +133,37 @@ class HomeScreen extends ConsumerWidget {
                             children: [
                               Text(
                                 'Venta #${s.number.toString().padLeft(4, '0')}',
-                                style: const TextStyle(fontWeight: FontWeight.w600),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                               Text(
                                 '${s.method.label} · ${DateFormat.Hm().format(s.createdAt)}',
-                                style: const TextStyle(fontSize: 14, color: LumoColors.muted),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: LumoColors.muted,
+                                ),
                               ),
                             ],
                           ),
                         ),
-                        Text(
-                          soles(s.totalCents),
-                          style: const TextStyle(fontWeight: FontWeight.w600, fontFeatures: tabular),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              soles(s.totalCents),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: tabular,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Icon(
+                              Icons.chevron_right,
+                              color: LumoColors.muted,
+                              size: 20,
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -141,20 +184,32 @@ class _TodayCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final max = week.fold<int>(1, (m, v) => v > m ? v : m);
-    final days = List.generate(7, (i) => DateTime.now().subtract(Duration(days: 6 - i)));
+    final days = List.generate(
+      7,
+      (i) => DateTime.now().subtract(Duration(days: 6 - i)),
+    );
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: LumoColors.ink, borderRadius: BorderRadius.circular(24)),
+      decoration: BoxDecoration(
+        color: LumoColors.ink,
+        borderRadius: BorderRadius.circular(24),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text('Ventas de hoy', style: TextStyle(color: Colors.white60)),
           const SizedBox(height: 6),
-          CountUpSoles(today?.totalCents ?? 0, style: amountStyle(34, color: Colors.white)),
+          CountUpSoles(
+            today?.totalCents ?? 0,
+            style: amountStyle(34, color: Colors.white),
+          ),
           const SizedBox(height: 4),
           Text(
             '${today?.count ?? 0} ventas · ganancia ${soles(today?.profitCents ?? 0)}',
-            style: const TextStyle(color: LumoColors.sun, fontFeatures: tabular),
+            style: const TextStyle(
+              color: LumoColors.sun,
+              fontFeatures: tabular,
+            ),
           ),
           const SizedBox(height: 20),
           SizedBox(
@@ -171,20 +226,29 @@ class _TodayCard extends StatelessWidget {
                         children: [
                           TweenAnimationBuilder<double>(
                             tween: Tween(begin: 0, end: 4 + 40 * week[i] / max),
-                            duration: Motion.slow + Duration(milliseconds: 50 * i),
+                            duration:
+                                Motion.slow + Duration(milliseconds: 50 * i),
                             curve: Motion.spring,
                             builder: (_, h, _) => Container(
                               height: h.clamp(0, 48),
                               decoration: BoxDecoration(
-                                color: i == 6 ? LumoColors.brand : Colors.white24,
+                                color: i == 6
+                                    ? LumoColors.brand
+                                    : Colors.white24,
                                 borderRadius: BorderRadius.circular(6),
                               ),
                             ),
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            DateFormat.E().format(days[i]).substring(0, 1).toUpperCase(),
-                            style: const TextStyle(color: Colors.white54, fontSize: 12),
+                            DateFormat.E()
+                                .format(days[i])
+                                .substring(0, 1)
+                                .toUpperCase(),
+                            style: const TextStyle(
+                              color: Colors.white54,
+                              fontSize: 12,
+                            ),
                           ),
                         ],
                       ),
@@ -209,8 +273,14 @@ class _CloudButton extends ConsumerWidget {
     final sync = ref.watch(syncProvider);
     final (icon, color) = switch ((user, sync)) {
       (null, _) => (LucideIcons.cloud, LumoColors.muted),
-      (_, SyncState(running: true)) => (LucideIcons.cloudSync, LumoColors.muted),
-      (_, SyncState(error: != null)) => (LucideIcons.cloudOff, LumoColors.warningInk),
+      (_, SyncState(running: true)) => (
+        LucideIcons.cloudSync,
+        LumoColors.muted,
+      ),
+      (_, SyncState(error: != null)) => (
+        LucideIcons.cloudOff,
+        LumoColors.warningInk,
+      ),
       _ => (LucideIcons.cloudCheck, LumoColors.successInk),
     };
     return IconButton(
@@ -259,38 +329,124 @@ class _PlanChip extends ConsumerWidget {
 }
 
 /// Entry to Lumo IA, with a tip worked out on the phone (free, works offline).
-class _AiCard extends ConsumerWidget {
+class _AiCard extends ConsumerStatefulWidget {
   const _AiCard();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AiCard> createState() => _AiCardState();
+}
+
+class _AiCardState extends ConsumerState<_AiCard>
+    with SingleTickerProviderStateMixin {
+  late final _glow = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2600),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _glow.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final tip = ref.watch(_tipProvider).value;
-    return LumoCard(
-      color: LumoColors.aiSoft,
-      onTap: () => context.push('/ia'),
-      child: Row(
-        children: [
-          const AiMark(size: 40),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Lumo IA',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: LumoColors.aiInk),
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return AnimatedBuilder(
+      animation: _glow,
+      builder: (context, _) {
+        final t = reduceMotion ? 0.5 : _glow.value;
+        return Pressable(
+          onTap: () => showLumoAiSheet(context),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(20),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => showLumoAiSheet(context),
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color.lerp(
+                        LumoColors.aiSoft,
+                        Colors.white,
+                        0.18 + 0.08 * t,
+                      )!,
+                      Color.lerp(
+                        LumoColors.aiSoft,
+                        const Color(0xFFDCD2FF),
+                        0.2 + 0.08 * t,
+                      )!,
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: LumoColors.ai.withValues(alpha: 0.14 + 0.08 * t),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: LumoColors.ai.withValues(alpha: 0.08 + 0.09 * t),
+                      blurRadius: 16 + 8 * t,
+                      spreadRadius: 1 + t,
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  tip ?? 'Pregúntame qué reponer, cómo vas o quién te debe.',
-                  style: const TextStyle(color: LumoColors.aiInk, fontSize: 14, height: 1.35),
+                child: Row(
+                  children: [
+                    const AiMark(size: 42),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Lumo IA',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                              color: LumoColors.aiInk,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            tip ??
+                                'Ideas para vender más, ordenar tu stock y cobrar tus fiados.',
+                            style: const TextStyle(
+                              color: LumoColors.aiInk,
+                              fontSize: 14,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.72),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        LucideIcons.chevronRight,
+                        size: 19,
+                        color: LumoColors.aiInk,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-          const Icon(LucideIcons.chevronRight, color: LumoColors.aiInk),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -317,8 +473,14 @@ class _FreeLimitBanner extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              over ? 'Llegaste a las $limit ventas del plan Gratis' : 'Llevas $count de $limit ventas este mes',
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: LumoColors.brandInk),
+              over
+                  ? 'Llegaste a las $limit ventas del plan Gratis'
+                  : 'Llevas $count de $limit ventas este mes',
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 14,
+                color: LumoColors.brandInk,
+              ),
             ),
             const SizedBox(height: 8),
             ClipRRect(

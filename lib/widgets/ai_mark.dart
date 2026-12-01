@@ -9,7 +9,8 @@ class AiSpark extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _SparkPainter(color));
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(size), painter: _SparkPainter(color));
 }
 
 class _SparkPainter extends CustomPainter {
@@ -34,29 +35,63 @@ class _SparkPainter extends CustomPainter {
 }
 
 /// The spark on the violet gradient tile.
-class AiMark extends StatelessWidget {
+class AiMark extends StatefulWidget {
   const AiMark({super.key, this.size = 32});
   final double size;
 
   @override
+  State<AiMark> createState() => _AiMarkState();
+}
+
+class _AiMarkState extends State<AiMark> with SingleTickerProviderStateMixin {
+  late final _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2200),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.3),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF9A7BFF), Color(0xFF6A4DFF), Color(0xFFB04DFF)],
-          stops: [0, 0.55, 1],
-        ),
-        boxShadow: [
-          BoxShadow(color: LumoColors.ai.withValues(alpha: 0.45), blurRadius: 14, offset: const Offset(0, 6)),
-        ],
-      ),
-      child: AiSpark(size: size * 0.55, color: Colors.white),
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return AnimatedBuilder(
+      animation: _pulse,
+      builder: (context, _) {
+        final t = reduceMotion ? 0.5 : _pulse.value;
+        return Transform.scale(
+          scale: 0.985 + 0.03 * t,
+          child: Container(
+            width: widget.size,
+            height: widget.size,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(widget.size * 0.3),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFF9A7BFF),
+                  Color(0xFF6A4DFF),
+                  Color(0xFFB04DFF),
+                ],
+                stops: [0, 0.55, 1],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: LumoColors.ai.withValues(alpha: 0.32 + 0.16 * t),
+                  blurRadius: 12 + 6 * t,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
+            child: AiSpark(size: widget.size * 0.55, color: Colors.white),
+          ),
+        );
+      },
     );
   }
 }

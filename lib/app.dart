@@ -36,7 +36,8 @@ class _AuthGate extends ChangeNotifier {
   bool recovering = false;
 
   /// Without Supabase keys the app runs local-only, with no login.
-  bool get signedIn => !Env.hasSupabase || Supabase.instance.client.auth.currentSession != null;
+  bool get signedIn =>
+      !Env.hasSupabase || Supabase.instance.client.auth.currentSession != null;
 
   void doneRecovering() {
     recovering = false;
@@ -69,13 +70,22 @@ final _router = GoRouter(
           routes: [GoRoute(path: '/', builder: (_, _) => const HomeScreen())],
         ),
         StatefulShellBranch(
-          routes: [GoRoute(path: '/vender', builder: (_, _) => const SaleScreen())],
+          routes: [
+            GoRoute(path: '/vender', builder: (_, _) => const SaleScreen()),
+          ],
         ),
         StatefulShellBranch(
-          routes: [GoRoute(path: '/productos', builder: (_, _) => const ProductsScreen())],
+          routes: [
+            GoRoute(
+              path: '/productos',
+              builder: (_, _) => const ProductsScreen(),
+            ),
+          ],
         ),
         StatefulShellBranch(
-          routes: [GoRoute(path: '/fiados', builder: (_, _) => const CreditScreen())],
+          routes: [
+            GoRoute(path: '/fiados', builder: (_, _) => const CreditScreen()),
+          ],
         ),
       ],
     ),
@@ -121,8 +131,12 @@ class _Shell extends ConsumerWidget {
           // sheets of each tab land above it instead of under it.
           MediaQuery(
             data: mq.copyWith(
-              padding: mq.padding.copyWith(bottom: mq.padding.bottom + navPadding),
-              viewPadding: mq.viewPadding.copyWith(bottom: mq.viewPadding.bottom + navPadding),
+              padding: mq.padding.copyWith(
+                bottom: mq.padding.bottom + navPadding,
+              ),
+              viewPadding: mq.viewPadding.copyWith(
+                bottom: mq.viewPadding.bottom + navPadding,
+              ),
             ),
             child: shell,
           ),
@@ -136,13 +150,30 @@ class _Shell extends ConsumerWidget {
               curve: Curves.easeOutCubic,
               child: FloatingNav(
                 index: shell.currentIndex,
-                onSelect: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
-                onAi: () => context.push('/ia'),
+                onSelect: (i) =>
+                    shell.goBranch(i, initialLocation: i == shell.currentIndex),
+                onAi: () => showLumoAiSheet(context),
                 items: const [
-                  (icon: LucideIcons.house, selectedIcon: LucideIcons600.house, label: 'Inicio'),
-                  (icon: LucideIcons.shoppingCart, selectedIcon: LucideIcons600.shoppingCart, label: 'Vender'),
-                  (icon: LucideIcons.package, selectedIcon: LucideIcons600.package, label: 'Productos'),
-                  (icon: LucideIcons.usersRound, selectedIcon: LucideIcons600.usersRound, label: 'Fiados'),
+                  (
+                    icon: LucideIcons.house,
+                    selectedIcon: LucideIcons600.house,
+                    label: 'Inicio',
+                  ),
+                  (
+                    icon: LucideIcons.shoppingCart,
+                    selectedIcon: LucideIcons600.shoppingCart,
+                    label: 'Vender',
+                  ),
+                  (
+                    icon: LucideIcons.package,
+                    selectedIcon: LucideIcons600.package,
+                    label: 'Productos',
+                  ),
+                  (
+                    icon: LucideIcons.usersRound,
+                    selectedIcon: LucideIcons600.usersRound,
+                    label: 'Fiados',
+                  ),
                 ],
               ),
             ),
