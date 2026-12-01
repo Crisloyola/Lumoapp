@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/money.dart';
 import '../../core/theme.dart';
 import '../../data/db.dart';
+import '../../data/plan.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../../widgets/common.dart';
@@ -37,6 +39,7 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
   final _received = TextEditingController();
   bool _saving = false;
   String? _stockError;
+  bool _limitReached = false;
 
   @override
   void dispose() {
@@ -54,10 +57,17 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
       _saving = true;
       _stockError = null;
     });
+    // Only a plan known to be Gratis is limited: while it loads, never block a sale.
+    final plan = ref.read(planProvider).value;
     try {
       final sale = await ref
           .read(repositoryProvider)
-          .checkout(lines, _method, customerId: _customer?.id);
+          .checkout(
+            lines,
+            _method,
+            customerId: _customer?.id,
+            monthlyLimit: plan == Plan.free ? Plan.freeMonthlySales : null,
+          );
       ref.read(cartProvider.notifier).clear();
       if (!mounted) return;
       Navigator.pop(context);
@@ -71,6 +81,13 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
       if (!mounted) return;
       setState(() {
         _saving = false;
+        _stockError = error.message;
+      });
+    } on SalesLimitReachedException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _limitReached = true;
         _stockError = error.message;
       });
     }
@@ -199,6 +216,18 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
                 ],
               ),
             ),
+            if (_limitReached) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () {
+                  final router = GoRouter.of(context);
+                  Navigator.pop(context);
+                  router.push('/pro');
+                },
+                icon: const Icon(LucideIcons.crown),
+                label: const Text('Ver planes'),
+              ),
+            ],
           ],
           const SizedBox(height: 20),
           FilledButton(

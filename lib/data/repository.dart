@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import 'db.dart';
+import 'stock_forecast.dart';
 
 /// A customer with how much they currently owe (fiado minus payments).
 class CustomerBalance {
@@ -91,6 +92,19 @@ class StockUnavailableException implements Exception {
   String toString() => message;
 }
 
+/// The Gratis plan's monthly sales are used up.
+class SalesLimitReachedException implements Exception {
+  const SalesLimitReachedException(this.limit);
+  final int limit;
+
+  String get message =>
+      'Llegaste a las $limit ventas de este mes del plan Gratis. '
+      'Pasa a Pro para seguir vendiendo sin límite.';
+
+  @override
+  String toString() => message;
+}
+
 class LumoRepository {
   LumoRepository(this.db);
   final AppDatabase db;
@@ -106,15 +120,6 @@ class LumoRepository {
     return (db.select(db.products)
           ..where((p) => p.deletedAt.isNull())
           ..orderBy([(p) => OrderingTerm.asc(p.name)]))
-        .watch();
-  }
-
-  Stream<List<Product>> watchLowStock() {
-    return (db.select(db.products)
-          ..where(
-            (p) => p.deletedAt.isNull() & p.stock.isSmallerOrEqual(p.minStock),
-          )
-          ..orderBy([(p) => OrderingTerm.asc(p.stock)]))
         .watch();
   }
 
@@ -223,6 +228,7 @@ class LumoRepository {
     List<CartLine> lines,
     PayMethod method, {
     String? customerId,
+    int? monthlyLimit,
   }) {
     assert(lines.isNotEmpty);
     assert(
@@ -231,6 +237,12 @@ class LumoRepository {
     );
 
     return db.transaction(() async {
+      // Checked inside the transaction so two quick taps can't both pass it.
+      if (monthlyLimit != null &&
+          await _salesThisMonthQuery().getSingle() >= monthlyLimit) {
+        throw SalesLimitReachedException(monthlyLimit);
+      }
+
       final requestedByProduct = <String, int>{};
       for (final line in lines) {
         if (line.quantity <= 0) {
@@ -431,10 +443,28 @@ class LumoRepository {
   }
 
   Stream<SalesReport> watchLast7DaysReport({DateTime? now}) {
-    final today = now ?? DateTime.now();
-    final endDate = DateTime(today.year, today.month, today.day);
-    final startDate = endDate.subtract(const Duration(days: 6));
-    final endExclusive = endDate.add(const Duration(days: 1));
+    final today = _startOfDay(now);
+    return watchReport(
+      DateTime(today.year, today.month, today.day - 6),
+      days: 7,
+    );
+  }
+
+  /// Sales and fiado payments of [days] days starting at [start]. The Cierre del
+  /// día is this with `days: 1`.
+  Stream<SalesReport> watchReport(DateTime start, {required int days}) {
+    assert(days > 0);
+    final startDate = _startOfDay(start);
+    final endDate = DateTime(
+      startDate.year,
+      startDate.month,
+      startDate.day + days - 1,
+    );
+    final endExclusive = DateTime(
+      startDate.year,
+      startDate.month,
+      startDate.day + days,
+    );
 
     return db
         .customSelect(
@@ -466,9 +496,11 @@ class LumoRepository {
           final paymentsByMethod = {
             for (final method in PayMethod.values) method: 0,
           };
-          final days = List.generate(
-            7,
-            (i) => _SalesReportDayAccumulator(startDate.add(Duration(days: i))),
+          final dayRows = List.generate(
+            days,
+            (i) => _SalesReportDayAccumulator(
+              DateTime(startDate.year, startDate.month, startDate.day + i),
+            ),
           );
           var salesCount = 0;
           var salesCents = 0;
@@ -484,11 +516,11 @@ class LumoRepository {
               date.month,
               date.day,
             ).difference(startDate).inDays;
-            if (index < 0 || index >= days.length) continue;
+            if (index < 0 || index >= dayRows.length) continue;
 
             final method = PayMethod.values.byName(row.read<String>('method'));
             final amount = row.read<int>('amount_cents');
-            final day = days[index];
+            final day = dayRows[index];
             if (row.read<String>('entry_type') == 'sale') {
               salesCount++;
               salesCents += amount;
@@ -522,7 +554,7 @@ class LumoRepository {
             salesByMethod: Map.unmodifiable(salesByMethod),
             fiadoPaymentsByMethod: Map.unmodifiable(paymentsByMethod),
             days: [
-              for (final day in days)
+              for (final day in dayRows)
                 SalesReportDay(
                   date: day.date,
                   salesCount: day.salesCount,
@@ -534,6 +566,31 @@ class LumoRepository {
             ],
           );
         });
+  }
+
+  /// Units sold of each product in the last [days] days (product id -> units),
+  /// to know how fast it sells and when it will run out.
+  Stream<Map<String, int>> watchUnitsSold({
+    int days = forecastWindowDays,
+    DateTime? now,
+  }) {
+    final today = _startOfDay(now);
+    final since = DateTime(today.year, today.month, today.day - (days - 1));
+    return db
+        .customSelect(
+          'SELECT i.product_id AS id, SUM(i.quantity) AS units '
+          'FROM sale_items i JOIN sales s ON s.id = i.sale_id '
+          'WHERE s.deleted_at IS NULL AND i.deleted_at IS NULL AND s.created_at >= ? '
+          'GROUP BY i.product_id',
+          variables: [Variable.withDateTime(since)],
+          readsFrom: {db.saleItems, db.sales},
+        )
+        .watch()
+        .map(
+          (rows) => {
+            for (final r in rows) r.read<String>('id'): r.read<int>('units'),
+          },
+        );
   }
 
   Future<List<SaleItem>> saleItems(String saleId) {
@@ -549,7 +606,9 @@ class LumoRepository {
   }
 
   /// Sales made since the 1st of this month (the Gratis plan includes 300).
-  Stream<int> watchSalesThisMonth() {
+  Stream<int> watchSalesThisMonth() => _salesThisMonthQuery().watchSingle();
+
+  Selectable<int> _salesThisMonthQuery() {
     final now = DateTime.now();
     final start = DateTime(now.year, now.month);
     final count = db.sales.id.count();
@@ -559,8 +618,7 @@ class LumoRepository {
             db.sales.deletedAt.isNull() &
                 db.sales.createdAt.isBiggerOrEqualValue(start),
           ))
-        .map((r) => r.read(count) ?? 0)
-        .watchSingle();
+        .map((r) => r.read(count) ?? 0);
   }
 
   // ---------- Lumo IA ----------
@@ -689,12 +747,18 @@ class LumoRepository {
         return '${p['nombre']} se agotó y lo sigues vendiendo. Repónlo pronto.';
       }
     }
+    final today = now ?? DateTime.now();
     for (final p in products) {
-      final perDay = (p['vendidos_ultimos_14_dias'] as int) / 14;
-      if (perDay <= 0 || (p['stock'] as int) <= 0) continue;
-      final days = ((p['stock'] as int) / perDay).floor();
-      if (days <= 3)
-        return '${p['nombre']} se acaba en ${days <= 1 ? 'un día' : '$days días'} al ritmo que vendes.';
+      final stock = p['stock'] as int;
+      if (stock <= 0) continue;
+      final day = runOutDay(
+        stock: stock,
+        unitsSold: p['vendidos_ultimos_14_dias'] as int,
+        today: today,
+      );
+      if (day != null && daysUntil(day, today) <= 3) {
+        return '${p['nombre']} se agota ${runOutLabel(day, today)} al ritmo que vendes.';
+      }
     }
     for (final d in (snap['fiados'] as List).cast<Map<String, Object?>>()) {
       final days = d['dias_desde_ultimo_fiado'] as int?;

@@ -24,7 +24,7 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final today = ref.watch(todayProvider).value;
     final week = ref.watch(last7DaysProvider).value ?? List.filled(7, 0);
-    final lowStock = ref.watch(lowStockProvider).value ?? const [];
+    final alerts = ref.watch(stockAlertsProvider);
     final sales = ref.watch(recentSalesProvider).value ?? const [];
     final date = DateFormat("EEEE, d 'de' MMMM").format(DateTime.now());
 
@@ -55,7 +55,11 @@ class HomeScreen extends ConsumerWidget {
             const SizedBox(height: 16),
             FadeSlideIn(
               delay: FadeSlideIn.step(1),
-              child: _TodayCard(today: today, week: week),
+              child: _TodayCard(
+                today: today,
+                week: week,
+                onTap: () => context.push('/cierre'),
+              ),
             ),
             const SizedBox(height: 12),
             FadeSlideIn(delay: FadeSlideIn.step(2), child: const _AiCard()),
@@ -64,7 +68,7 @@ class HomeScreen extends ConsumerWidget {
               delay: FadeSlideIn.step(3),
               child: const _FreeLimitBanner(),
             ),
-            if (lowStock.isNotEmpty) ...[
+            if (alerts.isNotEmpty) ...[
               LumoCard(
                 color: LumoColors.warning,
                 onTap: () => context.go('/productos'),
@@ -76,14 +80,28 @@ class HomeScreen extends ConsumerWidget {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        lowStock.length == 1
-                            ? '${lowStock.first.name} ${lowStock.first.stock <= 0 ? 'se agotó' : 'está por agotarse'}.'
-                            : '${lowStock.length} productos por reponer.',
-                        style: const TextStyle(
-                          color: LumoColors.warningInk,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            alerts.length == 1
+                                ? 'Por reponer'
+                                : '${alerts.length} productos por reponer',
+                            style: const TextStyle(
+                              color: LumoColors.warningInk,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          // The most urgent one, with the day it runs out.
+                          Text(
+                            alerts.first.text(DateTime.now()),
+                            style: const TextStyle(
+                              color: LumoColors.warningInk,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const Icon(
@@ -188,88 +206,128 @@ class HomeScreen extends ConsumerWidget {
 }
 
 class _TodayCard extends StatelessWidget {
-  const _TodayCard({required this.today, required this.week});
+  const _TodayCard({
+    required this.today,
+    required this.week,
+    required this.onTap,
+  });
   final TodaySummary? today;
   final List<int> week;
 
+  /// Opens the Cierre del día.
+  final VoidCallback onTap;
+
   @override
   Widget build(BuildContext context) {
+    return Pressable(
+      onTap: onTap,
+      child: Material(
+        color: LumoColors.ink,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(padding: const EdgeInsets.all(20), child: _content()),
+        ),
+      ),
+    );
+  }
+
+  Widget _content() {
     final max = week.fold<int>(1, (m, v) => v > m ? v : m);
     final days = List.generate(
       7,
       (i) => DateTime.now().subtract(Duration(days: 6 - i)),
     );
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: LumoColors.ink,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Ventas de hoy', style: TextStyle(color: Colors.white60)),
-          const SizedBox(height: 6),
-          CountUpSoles(
-            today?.totalCents ?? 0,
-            style: amountStyle(34, color: Colors.white),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${today?.count ?? 0} ventas · ganancia ${soles(today?.profitCents ?? 0)}',
-            style: const TextStyle(
-              color: LumoColors.sun,
-              fontFeatures: tabular,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Ventas de hoy',
+                style: TextStyle(color: Colors.white60),
+              ),
             ),
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            height: 72, // 48 bar (spring overshoot) + 6 gap + day letter
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (var i = 0; i < 7; i++)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          TweenAnimationBuilder<double>(
-                            tween: Tween(begin: 0, end: 4 + 40 * week[i] / max),
-                            duration:
-                                Motion.slow + Duration(milliseconds: 50 * i),
-                            curve: Motion.spring,
-                            builder: (_, h, _) => Container(
-                              height: h.clamp(0, 48),
-                              decoration: BoxDecoration(
-                                color: i == 6
-                                    ? LumoColors.brand
-                                    : Colors.white24,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            DateFormat.E()
-                                .format(days[i])
-                                .substring(0, 1)
-                                .toUpperCase(),
-                            style: const TextStyle(
-                              color: Colors.white54,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(10, 4, 6, 4),
+              decoration: BoxDecoration(
+                color: Colors.white12,
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Cierre del día',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-              ],
+                  Icon(LucideIcons.chevronRight, size: 16, color: Colors.white),
+                ],
+              ),
             ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        CountUpSoles(
+          today?.totalCents ?? 0,
+          style: amountStyle(34, color: Colors.white),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '${today?.count ?? 0} ventas · ganancia ${soles(today?.profitCents ?? 0)}',
+          style: const TextStyle(color: LumoColors.sun, fontFeatures: tabular),
+        ),
+        const SizedBox(height: 20),
+        SizedBox(
+          height: 72, // 48 bar (spring overshoot) + 6 gap + day letter
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (var i = 0; i < 7; i++)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0, end: 4 + 40 * week[i] / max),
+                          duration:
+                              Motion.slow + Duration(milliseconds: 50 * i),
+                          curve: Motion.spring,
+                          builder: (_, h, _) => Container(
+                            height: h.clamp(0, 48),
+                            decoration: BoxDecoration(
+                              color: i == 6 ? LumoColors.brand : Colors.white24,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          DateFormat.E()
+                              .format(days[i])
+                              .substring(0, 1)
+                              .toUpperCase(),
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -462,8 +520,8 @@ class _AiCardState extends ConsumerState<_AiCard>
   }
 }
 
-/// Shown on the Gratis plan from 80% of the monthly sales. Never blocks a sale:
-/// a customer waiting at the counter must always be served.
+/// Shown on the Gratis plan from 80% of the monthly sales, before the limit
+/// stops new sales (checkout enforces it), so it never comes as a surprise.
 class _FreeLimitBanner extends ConsumerWidget {
   const _FreeLimitBanner();
 
@@ -504,9 +562,13 @@ class _FreeLimitBanner extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Con Pro vendes sin límite. Toca para ver los planes.',
-              style: TextStyle(color: LumoColors.muted, fontSize: 14),
+            Text(
+              over
+                  ? 'No puedes registrar más ventas hasta el 1 del próximo mes. '
+                        'Con Pro vendes sin límite.'
+                  : 'Al llegar a $limit no podrás registrar más ventas este mes. '
+                        'Con Pro vendes sin límite.',
+              style: const TextStyle(color: LumoColors.muted, fontSize: 14),
             ),
           ],
         ),

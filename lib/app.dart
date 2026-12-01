@@ -14,6 +14,7 @@ import 'features/account/account_screen.dart';
 import 'features/ai/ai_screen.dart';
 import 'features/pro/pro_screen.dart';
 import 'features/auth/auth_screen.dart';
+import 'features/close/day_close_screen.dart';
 import 'features/credit/credit_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/products/products_screen.dart';
@@ -94,6 +95,7 @@ final _router = GoRouter(
     GoRoute(path: '/ia', builder: (_, _) => const AiScreen()),
     GoRoute(path: '/reportes', builder: (_, _) => const ReportsScreen()),
     GoRoute(path: '/pro', builder: (_, _) => const ProScreen()),
+    GoRoute(path: '/cierre', builder: (_, _) => const DayCloseScreen()),
   ],
 );
 

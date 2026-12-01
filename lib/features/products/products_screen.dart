@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/money.dart';
 import '../../core/theme.dart';
 import '../../data/providers.dart';
+import '../../data/stock_forecast.dart';
 import '../../widgets/common.dart';
 import 'product_form.dart';
 
@@ -21,6 +22,8 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
   @override
   Widget build(BuildContext context) {
     final products = ref.watch(productsProvider);
+    final sold = ref.watch(unitsSoldProvider).value ?? const <String, int>{};
+    final today = DateTime.now();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Productos')),
@@ -88,6 +91,16 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                                   '${p.category} · ${soles(p.priceCents)}',
                                   style: const TextStyle(color: LumoColors.muted, fontSize: 14, fontFeatures: tabular),
                                 ),
+                                if (p.stock > 0)
+                                  if (soonRunOut(p, sold[p.id] ?? 0, today) case final day?)
+                                    Text(
+                                      'Se agota ${runOutLabel(day, today)} al ritmo que vendes',
+                                      style: const TextStyle(
+                                        color: LumoColors.warningInk,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
                               ],
                             ),
                           ),

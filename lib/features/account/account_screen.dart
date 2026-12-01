@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../core/contact.dart';
 import '../../core/env.dart';
 import '../../core/theme.dart';
 import '../../data/plan.dart';
@@ -121,6 +122,8 @@ class _SignedIn extends ConsumerWidget {
         const SizedBox(height: 12),
         const _PlanRow(),
         const SizedBox(height: 12),
+        _SupportRow(user: user),
+        const SizedBox(height: 12),
         const Text(
           'Tus productos, ventas y fiados se guardan en el celular y se copian a tu cuenta cuando hay internet. '
           'Si cambias de celular, inicia sesión con el mismo correo y aparecen solos.',
@@ -165,6 +168,52 @@ class _PlanRow extends ConsumerWidget {
             style: const TextStyle(color: LumoColors.brandInk, fontWeight: FontWeight.w700),
           ),
           const Icon(LucideIcons.chevronRight, color: LumoColors.brandInk),
+        ],
+      ),
+    );
+  }
+}
+
+/// WhatsApp help. Negocio gets "Soporte prioritario": its message is tagged so the
+/// team answers it first.
+class _SupportRow extends ConsumerWidget {
+  const _SupportRow({required this.user});
+  final User user;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final priority = ref.watch(planProvider).value == Plan.negocio;
+    return LumoCard(
+      color: priority ? LumoColors.success : LumoColors.surface,
+      onTap: () async {
+        final ok = await openWhatsApp(
+          supportMessage(priority: priority, email: user.email, business: businessName(user)),
+          phone: supportWhatsApp,
+        );
+        if (!ok && context.mounted) {
+          showLumoSnack(context, 'No se pudo abrir WhatsApp. Escríbenos a $supportEmail', type: LumoNoticeType.error);
+        }
+      },
+      child: Row(
+        children: [
+          Icon(LucideIcons.messageCircle, color: priority ? LumoColors.successInk : LumoColors.brand),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  priority ? 'Soporte prioritario por WhatsApp' : 'Ayuda por WhatsApp',
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                ),
+                Text(
+                  priority ? 'Plan Negocio: te atendemos primero.' : '¿Algo no funciona o tienes una duda? Escríbenos.',
+                  style: const TextStyle(fontSize: 14, color: LumoColors.muted),
+                ),
+              ],
+            ),
+          ),
+          const Icon(LucideIcons.chevronRight, color: LumoColors.muted),
         ],
       ),
     );
