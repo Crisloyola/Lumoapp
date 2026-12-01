@@ -1,0 +1,343 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../core/money.dart';
+import '../../core/theme.dart';
+import '../../data/plan.dart';
+import '../../data/providers.dart';
+import '../../data/repository.dart';
+import '../../data/sync_controller.dart';
+import '../account/account_screen.dart';
+import '../../widgets/ai_mark.dart';
+import '../../widgets/common.dart';
+import '../../widgets/motion.dart';
+
+class HomeScreen extends ConsumerWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final today = ref.watch(todayProvider).value;
+    final week = ref.watch(last7DaysProvider).value ?? List.filled(7, 0);
+    final lowStock = ref.watch(lowStockProvider).value ?? const [];
+    final sales = ref.watch(recentSalesProvider).value ?? const [];
+    final date = DateFormat("EEEE, d 'de' MMMM").format(DateTime.now());
+
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          children: [
+            Text(toBeginningOfSentenceCase(date), style: const TextStyle(color: LumoColors.muted)),
+            const SizedBox(height: 2),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    businessName(ref.watch(authUserProvider).value) ?? 'Hola',
+                    style: Theme.of(context).textTheme.headlineMedium,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const _PlanChip(),
+                const _CloudButton(),
+              ],
+            ),
+            const SizedBox(height: 16),
+            FadeSlideIn(
+              delay: FadeSlideIn.step(1),
+              child: _TodayCard(today: today, week: week),
+            ),
+            const SizedBox(height: 12),
+            FadeSlideIn(delay: FadeSlideIn.step(2), child: const _AiCard()),
+            const SizedBox(height: 12),
+            FadeSlideIn(delay: FadeSlideIn.step(3), child: const _FreeLimitBanner()),
+            if (lowStock.isNotEmpty) ...[
+              LumoCard(
+                color: LumoColors.warning,
+                onTap: () => context.go('/productos'),
+                child: Row(
+                  children: [
+                    const Icon(LucideIcons.package, color: LumoColors.warningInk),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        lowStock.length == 1
+                            ? '${lowStock.first.name} ${lowStock.first.stock <= 0 ? 'se agotó' : 'está por agotarse'}.'
+                            : '${lowStock.length} productos por reponer.',
+                        style: const TextStyle(color: LumoColors.warningInk, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    const Icon(LucideIcons.chevronRight, color: LumoColors.warningInk),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            FilledButton.icon(
+              onPressed: () => context.go('/vender'),
+              icon: const Icon(LucideIcons.plus),
+              label: const Text('Nueva venta'),
+            ),
+            const SizedBox(height: 24),
+            Text('Últimas ventas', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            if (sales.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Text(
+                  'Aún no hay ventas. Tu primera venta aparecerá aquí.',
+                  style: TextStyle(color: LumoColors.muted),
+                  textAlign: TextAlign.center,
+                ),
+              )
+            else
+              for (final s in sales.take(10))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: LumoCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Venta #${s.number.toString().padLeft(4, '0')}',
+                                style: const TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                              Text(
+                                '${s.method.label} · ${DateFormat.Hm().format(s.createdAt)}',
+                                style: const TextStyle(fontSize: 14, color: LumoColors.muted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          soles(s.totalCents),
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontFeatures: tabular),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TodayCard extends StatelessWidget {
+  const _TodayCard({required this.today, required this.week});
+  final TodaySummary? today;
+  final List<int> week;
+
+  @override
+  Widget build(BuildContext context) {
+    final max = week.fold<int>(1, (m, v) => v > m ? v : m);
+    final days = List.generate(7, (i) => DateTime.now().subtract(Duration(days: 6 - i)));
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(color: LumoColors.ink, borderRadius: BorderRadius.circular(24)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Ventas de hoy', style: TextStyle(color: Colors.white60)),
+          const SizedBox(height: 6),
+          CountUpSoles(today?.totalCents ?? 0, style: amountStyle(34, color: Colors.white)),
+          const SizedBox(height: 4),
+          Text(
+            '${today?.count ?? 0} ventas · ganancia ${soles(today?.profitCents ?? 0)}',
+            style: const TextStyle(color: LumoColors.sun, fontFeatures: tabular),
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            height: 72, // 48 bar (spring overshoot) + 6 gap + day letter
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (var i = 0; i < 7; i++)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: 4 + 40 * week[i] / max),
+                            duration: Motion.slow + Duration(milliseconds: 50 * i),
+                            curve: Motion.spring,
+                            builder: (_, h, _) => Container(
+                              height: h.clamp(0, 48),
+                              decoration: BoxDecoration(
+                                color: i == 6 ? LumoColors.brand : Colors.white24,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            DateFormat.E().format(days[i]).substring(0, 1).toUpperCase(),
+                            style: const TextStyle(color: Colors.white54, fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Cloud status at a glance; opens Cuenta y respaldo.
+class _CloudButton extends ConsumerWidget {
+  const _CloudButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authUserProvider).value;
+    final sync = ref.watch(syncProvider);
+    final (icon, color) = switch ((user, sync)) {
+      (null, _) => (LucideIcons.cloud, LumoColors.muted),
+      (_, SyncState(running: true)) => (LucideIcons.cloudSync, LumoColors.muted),
+      (_, SyncState(error: != null)) => (LucideIcons.cloudOff, LumoColors.warningInk),
+      _ => (LucideIcons.cloudCheck, LumoColors.successInk),
+    };
+    return IconButton(
+      tooltip: 'Cuenta y respaldo',
+      onPressed: () => context.push('/cuenta'),
+      icon: Icon(icon, color: color),
+    );
+  }
+}
+
+/// Small tip computed on the phone; refreshes when sales or products change.
+final _tipProvider = FutureProvider<String?>((ref) {
+  ref.watch(recentSalesProvider);
+  ref.watch(productsProvider);
+  return ref.watch(repositoryProvider).localTip();
+});
+
+/// "Pro" pill for paying users, "Pasar a Pro" invite for everyone else.
+class _PlanChip extends ConsumerWidget {
+  const _PlanChip();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final plan = ref.watch(planProvider).value ?? Plan.free;
+    final paid = plan.isPaid;
+    return Material(
+      color: paid ? LumoColors.brand : LumoColors.brandSoft,
+      shape: const StadiumBorder(),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: () => context.push('/pro'),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Text(
+            paid ? plan.label : 'Pasar a Pro',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: paid ? Colors.white : LumoColors.brandInk,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Entry to Lumo IA, with a tip worked out on the phone (free, works offline).
+class _AiCard extends ConsumerWidget {
+  const _AiCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tip = ref.watch(_tipProvider).value;
+    return LumoCard(
+      color: LumoColors.aiSoft,
+      onTap: () => context.push('/ia'),
+      child: Row(
+        children: [
+          const AiMark(size: 40),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Lumo IA',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: LumoColors.aiInk),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  tip ?? 'Pregúntame qué reponer, cómo vas o quién te debe.',
+                  style: const TextStyle(color: LumoColors.aiInk, fontSize: 14, height: 1.35),
+                ),
+              ],
+            ),
+          ),
+          const Icon(LucideIcons.chevronRight, color: LumoColors.aiInk),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shown on the Gratis plan from 80% of the monthly sales. Never blocks a sale:
+/// a customer waiting at the counter must always be served.
+class _FreeLimitBanner extends ConsumerWidget {
+  const _FreeLimitBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final plan = ref.watch(planProvider).value ?? Plan.free;
+    final count = ref.watch(salesThisMonthProvider).value ?? 0;
+    const limit = Plan.freeMonthlySales;
+    if (plan.isPaid || count < limit * 0.8) return const SizedBox.shrink();
+
+    final over = count >= limit;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: LumoCard(
+        color: over ? LumoColors.brandSoft : LumoColors.surface,
+        onTap: () => context.push('/pro'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              over ? 'Llegaste a las $limit ventas del plan Gratis' : 'Llevas $count de $limit ventas este mes',
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: LumoColors.brandInk),
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: (count / limit).clamp(0, 1),
+                minHeight: 8,
+                color: LumoColors.brand,
+                backgroundColor: LumoColors.sand,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Con Pro vendes sin límite. Toca para ver los planes.',
+              style: TextStyle(color: LumoColors.muted, fontSize: 14),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
